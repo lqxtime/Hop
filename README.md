@@ -85,12 +85,12 @@ hop completion fish > ~/.config/fish/completions/hop.fish
 Run `hop` with no arguments on a terminal to open the interactive menu:
 
 ```text
-██╗  ██╗ ██████╗ ██████╗
-██║  ██║██╔═══██╗██╔══██╗
-███████║██║   ██║██████╔╝  github.com/lqxtime/hop
-██╔══██║██║   ██║██╔═══╝   Smarter SSH, one hop away.
-██║  ██║╚██████╔╝██║
-╚═╝  ╚═╝ ╚═════╝ ╚═╝
+ _                    github.com/lqxtime/hop
+| |__   ___  _ __
+| '_ \ / _ \| '_ \    Smarter SSH, one hop away.
+| | | | (_) | |_) |
+|_| |_|\___/| .__/
+            |_|
 
 ➤ 1. Create      Create a new connection script
   2. List        List all scripts

@@ -6,12 +6,12 @@ set -euo pipefail
 
 show_menu_banner() {
     cat << EOF
-${GREEN}██╗  ██╗ ██████╗ ██████╗ ${NC}
-${GREEN}██║  ██║██╔═══██╗██╔══██╗${NC}
-${GREEN}███████║██║   ██║██████╔╝${NC}  ${BLUE}github.com/lqxtime/hop${NC}
-${GREEN}██╔══██║██║   ██║██╔═══╝ ${NC}  ${GREEN}${HOP_TAGLINE}${NC}
-${GREEN}██║  ██║╚██████╔╝██║     ${NC}
-${GREEN}╚═╝  ╚═╝ ╚═════╝ ╚═╝     ${NC}
+${GREEN} _${NC}                    ${BLUE}github.com/lqxtime/hop${NC}
+${GREEN}| |__   ___  _ __${NC}
+${GREEN}| '_ \ / _ \| '_ \\${NC}    ${GREEN}${HOP_TAGLINE}${NC}
+${GREEN}| | | | (_) | |_) |${NC}
+${GREEN}|_| |_|\___/| .__/${NC}
+${GREEN}            |_|${NC}
 
 EOF
 }
