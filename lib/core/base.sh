@@ -20,9 +20,27 @@ readonly HOP_TAGLINE="Smarter SSH, one hop away."
 
 SCRIPTS_DIR="${HOP_SCRIPTS_DIR:-$HOME/.ssh/scripts}"
 SSH_DIR="${HOP_SSH_DIR:-$HOME/.ssh}"
-readonly SECURITY_BIN="/usr/bin/security"
 readonly EXPECT_BIN="${HOP_EXPECT_BIN:-/usr/bin/expect}"
-readonly KEYCHAIN_SERVICE_PREFIX="hop:"
+
+# Platform: macOS reads credentials from the built-in Keychain via security(1);
+# Linux and Windows WSL use the Secret Service via secret-tool(1) from libsecret.
+case "$(uname -s)" in
+    Darwin) HOP_OS="macos" ;;
+    Linux) HOP_OS="linux" ;;
+    *)
+        printf 'hop: unsupported platform: %s (supported: macOS, Linux, Windows via WSL)\n' "$(uname -s)" >&2
+        exit 1
+        ;;
+esac
+readonly HOP_OS
+
+readonly SECURITY_BIN="/usr/bin/security"
+SECRET_TOOL_BIN="${HOP_SECRET_TOOL_BIN:-}"
+if [ -z "$SECRET_TOOL_BIN" ] && [ "$HOP_OS" = "linux" ] && command -v secret-tool > /dev/null 2>&1; then
+    SECRET_TOOL_BIN="$(command -v secret-tool)"
+fi
+readonly SECRET_TOOL_BIN
+readonly KEYRING_SERVICE_PREFIX="hop:"
 
 # ============================================================================
 # Color Definitions

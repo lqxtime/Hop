@@ -16,6 +16,7 @@ unset _hop_src _hop_core_dir
 
 source "$HOP_LIB_DIR/core/base.sh"
 source "$HOP_LIB_DIR/core/log.sh"
+source "$HOP_LIB_DIR/core/keyring.sh"
 source "$HOP_LIB_DIR/core/ui.sh"
 
 source "$HOP_LIB_DIR/commands/create.sh"

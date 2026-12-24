@@ -25,15 +25,15 @@ show_help() {
     show_brand_banner
     echo "Usage: hop <command> [options]"
     echo ""
-    echo "Manage ~/.ssh/scripts/ssh-<name> connection scripts. Passwords are stored in the macOS Keychain."
+    echo "Manage ~/.ssh/scripts/ssh-<name> connection scripts. Passwords are stored in the system keyring (macOS Keychain; Linux Secret Service via secret-tool)."
     echo ""
     echo "Commands:"
     echo "  (no arguments)                  Open the interactive menu"
-    echo "  create <name> <user> <host>     Create a connection script (password prompts via Keychain)"
+    echo "  create <name> <user> <host>     Create a connection script (password prompts via keyring)"
     echo "  list                            List all scripts (alias: ls)"
     echo "  show <index|name> [--reveal]    Show script content, masked by default (alias: cat)"
     echo "  edit <index|name>               Edit a script in \$EDITOR (default: nano)"
-    echo "  delete <index|name>             Delete a script and its Keychain item (aliases: rm, del)"
+    echo "  delete <index|name>             Delete a script and its stored credential (aliases: rm, del)"
     echo "  backup                          Back up all scripts (alias: bak)"
     echo "  restore <backup-dir>            Restore scripts from a backup"
     echo "  completion <bash|zsh|fish>      Print shell completion script"
@@ -74,9 +74,25 @@ show_command_help() {
 }
 
 show_version() {
-    local os_ver=""
-    if command -v sw_vers > /dev/null 2>&1; then
-        os_ver=$(sw_vers -productVersion)
+    local platform=""
+    local platform_ver=""
+    case "$HOP_OS" in
+        macos)
+            platform="macOS"
+            if command -v sw_vers > /dev/null 2>&1; then
+                platform_ver=$(sw_vers -productVersion)
+            fi
+            ;;
+        linux)
+            platform="Linux"
+            if [ -r /etc/os-release ]; then
+                platform_ver=$(unset PRETTY_NAME; . /etc/os-release; printf '%s' "${PRETTY_NAME:-}")
+            fi
+            ;;
+    esac
+    local platform_line="$platform"
+    if [ -n "$platform_ver" ]; then
+        platform_line="${platform} ${platform_ver}"
     fi
     local arch
     arch=$(uname -m)
@@ -85,7 +101,7 @@ show_version() {
 
     echo ""
     echo "hop version ${HOP_VERSION}"
-    echo "macOS: ${os_ver:-Unknown}"
+    echo "Platform: ${platform_line}"
     echo "Architecture: ${arch}"
     echo "Scripts dir: ${SCRIPTS_DIR}"
     echo "Scripts: ${#SCRIPT_NAMES[@]}"

@@ -1,6 +1,6 @@
 #!/bin/bash
 # hop - delete command
-# Removes a script file and its keychain credential.
+# Removes a script file and its stored credential.
 
 set -euo pipefail
 
@@ -8,7 +8,8 @@ show_delete_help() {
     cat << 'EOF'
 Usage: hop delete <index|name>
 
-Delete an SSH connection script and its macOS Keychain item (service hop:<name>).
+Delete an SSH connection script and its stored credential (service hop:<name>)
+from the system keyring.
 
 Options:
   -h, --help       Show this help
@@ -41,21 +42,18 @@ delete_script() {
     fi
     log_success "Deleted script file: ssh-${name}"
 
-    if [ ! -x "$SECURITY_BIN" ]; then
-        echo "${SECURITY_BIN} not found; skipped Keychain cleanup (script file removed only)"
+    if ! keyring_available; then
+        echo "$(keyring_missing_hint); skipped credential cleanup (script file removed only)"
         return 0
     fi
 
-    # Exit code 44 means the item does not exist (legacy scripts with an
-    # inline password have no keychain entry); any other failure is reported.
-    local out=''
     local rc=0
-    out=$("$SECURITY_BIN" delete-generic-password -a "$USER" -s "${KEYCHAIN_SERVICE_PREFIX}${name}" 2>&1) || rc=$?
+    keyring_delete "$name" || rc=$?
     if [ "$rc" -eq 0 ]; then
-        log_success "Deleted Keychain item: service ${KEYCHAIN_SERVICE_PREFIX}${name}"
-    elif [ "$rc" -eq 44 ]; then
-        echo "  No Keychain item for this script (legacy inline-password scripts need no cleanup)"
+        log_success "Deleted stored credential: service ${KEYRING_SERVICE_PREFIX}${name}"
+    elif [ "$rc" -eq 2 ]; then
+        echo "  No stored credential for this script (legacy inline-password scripts need no cleanup)"
     else
-        die "Script file deleted, but Keychain cleanup failed (exit ${rc}): ${out}"
+        die "Script file deleted, but keyring cleanup failed: ${KEYRING_DELETE_OUTPUT}"
     fi
 }

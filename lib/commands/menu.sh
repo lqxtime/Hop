@@ -95,7 +95,7 @@ show_main_menu() {
     show_menu_row 2 "List" "List all scripts" "$selected"
     show_menu_row 3 "Show" "Show script content" "$selected"
     show_menu_row 4 "Edit" "Edit a script" "$selected"
-    show_menu_row 5 "Delete" "Delete a script and its Keychain item" "$selected"
+    show_menu_row 5 "Delete" "Delete a script and its stored credential" "$selected"
     printf '\r\033[2K\n'
     if [[ -t 0 ]]; then
         printf '\r\033[2K%s\n' "${GRAY}↑↓  |  Enter  |  M More  |  V Version  |  Q Quit${NC}"

@@ -14,6 +14,12 @@ export HOP_SSH_DIR="$SANDBOX/ssh"
 export HOP_SCRIPTS_DIR="$SANDBOX/ssh/scripts"
 mkdir -p "$HOP_SCRIPTS_DIR" "$HOP_SSH_DIR/scripts_backup_20260101_000000"
 
+# Keep tests hermetic: on Linux hide secret-tool so no real Secret Service
+# (or missing D-Bus session) is touched by delete/create checks.
+if [ "$(uname -s)" = "Linux" ]; then
+    export HOP_SECRET_TOOL_BIN="$SANDBOX/missing-secret-tool"
+fi
+
 # A legacy-style script with an inline password, used to check masking.
 cat > "$HOP_SCRIPTS_DIR/ssh-demo" << 'EOF'
 #!/usr/bin/env expect -f
@@ -121,6 +127,16 @@ check_status "completion rejects unknown shell" 1 "$rc"
 
 out=$("$HOP" --help)
 check_contains "help lists completion command" "$out" "completion <bash|zsh|fish>"
+
+out=$("$HOP" --version)
+check_contains "version reports platform" "$out" "Platform:"
+
+if [ "$(uname -s)" = "Linux" ]; then
+    rc=0
+    out=$("$HOP" create validname user 192.0.2.10 2>&1) || rc=$?
+    check_status "create fails without secret-tool" 1 "$rc"
+    check_contains "create explains missing secret-tool" "$out" "secret-tool not found"
+fi
 
 out=$("$HOP")
 check_contains "bare hop without tty shows help" "$out" "Usage: hop <command> [options]"

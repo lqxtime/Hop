@@ -1,7 +1,7 @@
 # hop
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
-[![Platform: macOS](https://img.shields.io/badge/platform-macOS-lightgrey.svg)](#requirements)
+[![Platform: macOS, Linux, Windows (WSL)](https://img.shields.io/badge/platform-macOS%20%7C%20Linux%20%7C%20Windows%20(WSL)-lightgrey.svg)](#requirements)
 
 ```
  _
@@ -12,24 +12,27 @@
             |_|
 ```
 
-**hop** is an AI-native SSH manager for macOS. Connection profiles stay as plain `~/.ssh/scripts/ssh-<name>` expect scripts, passwords live in the macOS Keychain instead of inside the files, and a mole-style interactive menu keeps everyday connections one keystroke away.
+**hop** is an AI-native SSH manager for macOS, Linux, and Windows (via WSL). Connection profiles stay as plain `~/.ssh/scripts/ssh-<name>` expect scripts, passwords live in the system keyring instead of inside the files, and a mole-style interactive menu keeps everyday connections one keystroke away.
 
-AI is where hop is heading: creating connections from natural language, explaining failed logins, and surfacing stale or risky credentials. This release focuses on the foundation — script management, Keychain security, and a fast terminal workflow.
+AI is where hop is heading: creating connections from natural language, explaining failed logins, and surfacing stale or risky credentials. This release focuses on the foundation — script management, system keyring security, and a fast terminal workflow.
 
 ## Features
 
-- Create a password-filling SSH connection script in one command; the password is entered through the macOS Keychain
-- Scripts only reference the Keychain service `hop:<name>`; passwords never appear in files or shell history
+- Create a password-filling SSH connection script in one command; the password is entered through the system keyring (macOS Keychain, Linux / WSL Secret Service)
+- Scripts only reference the credential service `hop:<name>`; passwords never appear in files or shell history
 - Full lifecycle: list, show (masked by default), edit, delete, backup, restore
 - Works with legacy inline-password `ssh-*` scripts: masked display, editing, and cleanup on delete
 - Shell completion for bash, zsh, and fish
 - Respects `NO_COLOR`, `TERM=dumb`, and non-terminal output
-- Requires only macOS's built-in bash 3.2 and `expect`
+- Requires only bash (macOS 3.2 compatible), `expect`, and the platform keyring tool
 
 ## Requirements
 
-- macOS
-- `expect` (`brew install expect`)
+- macOS, Linux, or Windows via WSL (native Windows is not supported)
+- `expect` (`brew install expect` on macOS, `apt install expect` on Debian/Ubuntu)
+- Keyring tool:
+  - macOS: built-in Keychain (`/usr/bin/security`), nothing to install
+  - Linux / WSL: `secret-tool` from libsecret (`apt install libsecret-tools`) and a running Secret Service provider (for example `gnome-keyring-daemon` or KWallet). In a minimal WSL install, start the provider first: `gnome-keyring-daemon --start --components=secrets`
 
 ## Install
 
@@ -39,7 +42,7 @@ cd ~/Desktop/Program/hop
 ./install.sh
 ```
 
-`install.sh` symlinks `hop` into `~/.local/bin/hop`; if that directory is not on your `PATH`, the script prints the line to add to `~/.zshrc`. You can also skip the installer and run `./hop` directly.
+`install.sh` symlinks `hop` into `~/.local/bin/hop`; if that directory is not on your `PATH`, the script prints the line to add to your shell profile (`~/.zshrc` or `~/.bashrc`). You can also skip the installer and run `./hop` directly.
 
 ### Shell completion
 
@@ -70,7 +73,7 @@ Run `hop` with no arguments to open the interactive menu:
   2. List        List all scripts
   3. Show        Show script content
   4. Edit        Edit a script
-  5. Delete      Delete a script and its Keychain item
+  5. Delete      Delete a script and its stored credential
 
 ↑↓  |  Enter  |  M More  |  V Version  |  Q Quit
 ```
@@ -80,7 +83,7 @@ Run `hop` with no arguments to open the interactive menu:
 Or use subcommands directly:
 
 ```bash
-hop create myserver user 192.168.1.100   # create a script; password prompts via Keychain
+hop create myserver user 192.168.1.100   # create a script; password prompts via system keyring
 hop list                                 # list all scripts
 ~/.ssh/scripts/ssh-myserver              # connect
 ```
@@ -102,11 +105,11 @@ SSH Scripts (2)
 
 | Command | Description |
 | --- | --- |
-| `create <name> <user> <host>` | Create a connection script; password is prompted and saved via Keychain |
+| `create <name> <user> <host>` | Create a connection script; password is prompted and saved in the system keyring |
 | `list` / `ls` | List all scripts |
 | `show` / `cat` `<index\|name> [--reveal]` | Show script content, masked by default |
 | `edit` / `vi` / `nano` `<index\|name>` | Edit a script in `$EDITOR` (default: nano) |
-| `delete` / `rm` / `del` `<index\|name>` | Delete a script and its Keychain item |
+| `delete` / `rm` / `del` `<index\|name>` | Delete a script and its stored credential |
 | `backup` / `bak` | Back up all scripts to `~/.ssh/scripts_backup_<timestamp>` |
 | `restore <backup-dir>` | Restore from a backup (only `~/.ssh/scripts_backup_*` accepted) |
 | `completion <bash\|zsh\|fish>` | Print the completion script for a shell |
@@ -115,14 +118,22 @@ SSH Scripts (2)
 
 Indexes from `list` work with `show` / `edit` / `delete`, for example `hop delete 1`. Every subcommand supports `-h` / `--help`.
 
-## Keychain item
+## Credential storage
+
+Passwords are stored in the platform keyring backend, never in the script files:
+
+| Platform | Backend | Command |
+| --- | --- | --- |
+| macOS | Keychain | `/usr/bin/security add-generic-password` / `find-generic-password` / `delete-generic-password` |
+| Linux / WSL | Secret Service (libsecret) | `secret-tool store` / `lookup` / `clear` |
 
 - Service: `hop:<name>`
 - Account: current login user (`$USER`)
-- Browse: search `hop:` in Keychain Access
-- Remove manually: `security delete-generic-password -a "$USER" -s "hop:<name>"`
+- macOS browse: search `hop:` in Keychain Access
+- macOS remove manually: `security delete-generic-password -a "$USER" -s "hop:<name>"`
+- Linux / WSL remove manually: `secret-tool clear service "hop:<name>" username "$USER"`
 
-`hop delete` removes the matching item too. If the lookup reports "item not found", the script is treated as a legacy inline-password script and no error is raised.
+Each generated script reads the password at run time from the `hop:<name>` service using the backend of the platform it was created on. `hop delete` removes the matching credential too. If no credential exists, the script is treated as a legacy inline-password script and no error is raised.
 
 ## Environment variables
 
@@ -131,6 +142,7 @@ Indexes from `list` work with `show` / `edit` / `delete`, for example `hop delet
 | `HOP_SCRIPTS_DIR` | `~/.ssh/scripts` | Directory holding connection scripts |
 | `HOP_SSH_DIR` | `~/.ssh` | Directory holding backup folders |
 | `HOP_EXPECT_BIN` | `/usr/bin/expect` | Path to the expect binary |
+| `HOP_SECRET_TOOL_BIN` | auto-detected `secret-tool` | Path to `secret-tool` on Linux / WSL |
 | `NO_COLOR` | unset | Disable colored output when non-empty |
 
 ## Layout
@@ -141,8 +153,9 @@ hop/
 ├── install.sh              # Install (symlink into ~/.local/bin)
 ├── lib/
 │   ├── core/
-│   │   ├── base.sh         # Constants, palette, icons, validation, script discovery
+│   │   ├── base.sh         # Constants, platform detection, palette, icons, validation, script discovery
 │   │   ├── common.sh       # Single loading entry
+│   │   ├── keyring.sh      # System keyring backends (macOS Keychain, Linux secret-tool)
 │   │   ├── log.sh          # log_* / die
 │   │   └── ui.sh           # banner, help, version
 │   └── commands/           # create / list / show / edit / delete / backup / restore / completion / menu
@@ -156,7 +169,7 @@ hop/
 bash tests/smoke.sh
 ```
 
-Tests run in a temporary directory with `HOP_SCRIPTS_DIR` / `HOP_SSH_DIR` pointed at a sandbox, so they never touch real connection scripts or the Keychain.
+Tests run in a temporary directory with `HOP_SCRIPTS_DIR` / `HOP_SSH_DIR` pointed at a sandbox, so they never touch real connection scripts or the system keyring.
 
 ## Roadmap
 
@@ -164,7 +177,7 @@ hop is building toward an AI-native SSH workflow on top of a solid connection ma
 
 - Natural-language connections: describe the server, user, and purpose; hop drafts and validates the script
 - Failure diagnosis: explain timeouts, auth failures, and host-key changes with concrete fixes
-- Credential insights: spot stale connections, inline-password scripts, and items ready to move into the Keychain
+- Credential insights: spot stale connections, inline-password scripts, and items ready to move into the system keyring
 - Ops copilot: check fleet health in batches and suggest actionable next steps
 
 ## License

@@ -19,7 +19,7 @@ echo "Installed: $TARGET_DIR/hop -> $HOP_SOURCE_DIR/hop"
 case ":$PATH:" in
     *":$TARGET_DIR:"*) ;;
     *)
-        echo "Note: $TARGET_DIR is not on PATH. Add this to ~/.zshrc:"
+        echo "Note: $TARGET_DIR is not on PATH. Add this to your shell profile (~/.zshrc or ~/.bashrc):"
         echo "  export PATH=\"$TARGET_DIR:\$PATH\""
         ;;
 esac
