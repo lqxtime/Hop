@@ -1,5 +1,5 @@
 #!/bin/bash
-# Hopper - backup command
+# hop - backup command
 # Copies all ssh-* scripts into ~/.ssh/scripts_backup_<timestamp> (mode 700).
 
 set -euo pipefail

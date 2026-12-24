@@ -1,5 +1,5 @@
 #!/bin/bash
-# Hopper - edit command
+# hop - edit command
 # Opens a script in $EDITOR (default nano).
 
 set -euo pipefail

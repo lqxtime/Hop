@@ -1,5 +1,5 @@
 #!/bin/bash
-# Hopper - completion command
+# hop - completion command
 # Prints shell completion scripts for bash, zsh and fish.
 
 set -euo pipefail

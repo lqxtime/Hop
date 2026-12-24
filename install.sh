@@ -1,5 +1,5 @@
 #!/bin/bash
-# Hopper installer: symlink hop into ~/.local/bin so it is on PATH.
+# hop installer: symlink hop into ~/.local/bin so it is on PATH.
 
 set -euo pipefail
 
@@ -7,7 +7,7 @@ HOP_SOURCE_DIR="$(cd -P "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 TARGET_DIR="${HOP_INSTALL_DIR:-$HOME/.local/bin}"
 
 if [[ ! -f "$HOP_SOURCE_DIR/lib/core/common.sh" ]]; then
-    echo "错误: $HOP_SOURCE_DIR 不像 Hopper 仓库目录（缺少 lib/core/common.sh）" >&2
+    echo "错误: $HOP_SOURCE_DIR 不像 hop 仓库目录（缺少 lib/core/common.sh）" >&2
     exit 1
 fi
 

@@ -1,5 +1,5 @@
 #!/bin/bash
-# Hopper - restore command
+# hop - restore command
 # Copies scripts back from a ~/.ssh/scripts_backup_* directory.
 
 set -euo pipefail

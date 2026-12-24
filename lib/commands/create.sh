@@ -1,5 +1,5 @@
 #!/bin/bash
-# Hopper - create command
+# hop - create command
 # Generates an expect wrapper that reads the password from the system keychain.
 
 set -euo pipefail

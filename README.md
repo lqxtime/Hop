@@ -1,4 +1,4 @@
-# Hopper
+# hop
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 [![Platform: macOS](https://img.shields.io/badge/platform-macOS-lightgrey.svg)](#环境要求)
@@ -12,7 +12,7 @@
             |_|
 ```
 
-Hopper（命令 `hop`）管理 `~/.ssh/scripts/ssh-<名称>` 这类 expect 连接脚本。登录密码保存在 macOS 系统钥匙串里，脚本文件本身不落明文，连接时由系统钥匙串取出密码自动填写。
+hop（命令 `hop`）管理 `~/.ssh/scripts/ssh-<名称>` 这类 expect 连接脚本。登录密码保存在 macOS 系统钥匙串里，脚本文件本身不落明文，连接时由系统钥匙串取出密码自动填写。
 
 ## 特性
 
@@ -32,8 +32,8 @@ Hopper（命令 `hop`）管理 `~/.ssh/scripts/ssh-<名称>` 这类 expect 连�
 ## 安装
 
 ```bash
-git clone https://github.com/lqxtime/Hopper.git ~/Desktop/Program/Hopper
-cd ~/Desktop/Program/Hopper
+git clone https://github.com/lqxtime/hop.git ~/Desktop/Program/hop
+cd ~/Desktop/Program/hop
 ./install.sh
 ```
 
@@ -57,12 +57,12 @@ hop completion fish > ~/.config/fish/completions/hop.fish
 直接在终端运行 `hop`，会进入交互式主菜单：
 
 ```text
-██╗  ██╗ ██████╗ ██████╗ ██████╗ ███████╗██████╗
-██║  ██║██╔═══██╗██╔══██╗██╔══██╗██╔════╝██╔══██╗
-███████║██║   ██║██████╔╝██████╔╝█████╗  ██████╔╝  github.com/lqxtime/Hopper
-██╔══██║██║   ██║██╔═══╝ ██╔═══╝ ██╔══╝  ██╔══██╗  SSH 连接脚本管理器
-██║  ██║╚██████╔╝██║     ██║     ███████╗██║  ██║
-╚═╝  ╚═╝ ╚═════╝ ╚═╝     ╚═╝     ╚══════╝╚═╝  ╚═╝
+██╗  ██╗ ██████╗ ██████╗
+██║  ██║██╔═══██╗██╔══██╗
+███████║██║   ██║██████╔╝  github.com/lqxtime/hop
+██╔══██║██║   ██║██╔═══╝   SSH 连接脚本管理器
+██║  ██║╚██████╔╝██║
+╚═╝  ╚═╝ ╚═════╝ ╚═╝
 
 ➤ 1. Create      创建 SSH 连接脚本
   2. List        列出所有脚本
@@ -134,7 +134,7 @@ SSH Scripts (2)
 ## 目录结构
 
 ```
-Hopper/
+hop/
 ├── hop                     # 入口，只做路径解析和命令分发
 ├── install.sh              # 安装（软链接到 ~/.local/bin）
 ├── lib/

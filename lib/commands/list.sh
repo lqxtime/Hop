@@ -1,5 +1,5 @@
 #!/bin/bash
-# Hopper - list command
+# hop - list command
 # Lists ssh-* scripts numbered in the same order show/edit/delete use.
 
 set -euo pipefail

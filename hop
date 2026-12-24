@@ -1,5 +1,5 @@
 #!/bin/bash
-# Hopper - SSH connection script manager.
+# hop - SSH connection script manager.
 # Main CLI entrypoint. Routes subcommands to lib/commands/*.sh.
 
 set -euo pipefail

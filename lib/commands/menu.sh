@@ -1,17 +1,17 @@
 #!/bin/bash
-# Hopper - interactive main menu
+# hop - interactive main menu
 # Mole-style TUI shown when `hop` runs without arguments on a terminal.
 
 set -euo pipefail
 
 show_menu_banner() {
     cat << EOF
-${GREEN}██╗  ██╗ ██████╗ ██████╗ ██████╗ ███████╗██████╗ ${NC}
-${GREEN}██║  ██║██╔═══██╗██╔══██╗██╔══██╗██╔════╝██╔══██╗${NC}
-${GREEN}███████║██║   ██║██████╔╝██████╔╝█████╗  ██████╔╝${NC}  ${BLUE}github.com/lqxtime/Hopper${NC}
-${GREEN}██╔══██║██║   ██║██╔═══╝ ██╔═══╝ ██╔══╝  ██╔══██╗${NC}  ${GREEN}${HOP_TAGLINE}${NC}
-${GREEN}██║  ██║╚██████╔╝██║     ██║     ███████╗██║  ██║${NC}
-${GREEN}╚═╝  ╚═╝ ╚═════╝ ╚═╝     ╚═╝     ╚══════╝╚═╝  ╚═╝${NC}
+${GREEN}██╗  ██╗ ██████╗ ██████╗ ${NC}
+${GREEN}██║  ██║██╔═══██╗██╔══██╗${NC}
+${GREEN}███████║██║   ██║██████╔╝${NC}  ${BLUE}github.com/lqxtime/hop${NC}
+${GREEN}██╔══██║██║   ██║██╔═══╝ ${NC}  ${GREEN}${HOP_TAGLINE}${NC}
+${GREEN}██║  ██║╚██████╔╝██║     ${NC}
+${GREEN}╚═╝  ╚═╝ ╚═════╝ ╚═╝     ${NC}
 
 EOF
 }

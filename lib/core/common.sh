@@ -1,5 +1,5 @@
 #!/bin/bash
-# Hopper - Common Functions Library
+# hop - Common Functions Library
 # Main entry point that loads all core and command modules.
 
 set -euo pipefail

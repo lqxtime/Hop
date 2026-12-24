@@ -1,5 +1,5 @@
 #!/bin/bash
-# Hopper - Base Definitions and Utilities
+# hop - Base Definitions and Utilities
 # Core constants, palette, icons and shared helpers used by all modules.
 
 set -euo pipefail

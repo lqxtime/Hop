@@ -1,5 +1,5 @@
 #!/bin/bash
-# Hopper smoke test. Runs entirely in a temp directory with overridden
+# hop smoke test. Runs entirely in a temp directory with overridden
 # HOP_SSH_DIR / HOP_SCRIPTS_DIR, so real scripts and the keychain are untouched.
 
 set -euo pipefail

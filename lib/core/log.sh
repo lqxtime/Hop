@@ -1,5 +1,5 @@
 #!/bin/bash
-# Hopper - Logging
+# hop - Logging
 # Terminal message helpers. Errors go to stderr, status lines to stdout.
 
 set -euo pipefail

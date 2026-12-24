@@ -1,5 +1,5 @@
 #!/bin/bash
-# Hopper - show command
+# hop - show command
 # Prints a script's content, masking literal send arguments by default.
 
 set -euo pipefail

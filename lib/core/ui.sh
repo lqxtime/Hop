@@ -1,5 +1,5 @@
 #!/bin/bash
-# Hopper - UI Components
+# hop - UI Components
 # Brand banner, help pages and version output.
 
 set -euo pipefail
@@ -84,7 +84,7 @@ show_version() {
     load_script_names
 
     echo ""
-    echo "Hopper version ${HOP_VERSION}"
+    echo "hop version ${HOP_VERSION}"
     echo "macOS: ${os_ver:-Unknown}"
     echo "架构: ${arch}"
     echo "脚本目录: ${SCRIPTS_DIR}"

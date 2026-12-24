@@ -1,5 +1,5 @@
 #!/bin/bash
-# Hopper - delete command
+# hop - delete command
 # Removes a script file and its keychain credential.
 
 set -euo pipefail
