@@ -29,9 +29,8 @@ show_help() {
     echo ""
     echo "Commands:"
     echo "  (no arguments)                  Open the interactive menu"
-    echo "  create <name> <user> <host>     Create a connection script (password prompts via keyring)"
+    echo "  create <name> <user> <host> [comment]  Create a connection script with optional note"
     echo "  list                            List scripts and connect interactively (alias: ls)"
-    echo "  show <index|name> [--reveal]    Show script content, masked by default (alias: cat)"
     echo "  edit <index|name>               Edit a script in \$EDITOR (default: nano)"
     echo "  delete <index|name>             Delete a script and its stored credential (aliases: rm, del)"
     echo "  comment <index|name> [text]     Show or set a script description (alias: note)"
@@ -47,7 +46,6 @@ show_help() {
     echo "Examples:"
     echo "  hop create myserver user 192.168.1.100"
     echo "  hop list"
-    echo "  hop show myserver"
     echo "  hop edit aliyun"
     echo "  hop delete 1"
     echo "  hop backup"
@@ -62,7 +60,6 @@ show_command_help() {
     case "$command" in
         create) show_create_help ;;
         list | ls) show_list_help ;;
-        show | cat) show_show_help ;;
         edit | vi | nano) show_edit_help ;;
         delete | rm | del) show_delete_help ;;
         comment | note) show_comment_help ;;

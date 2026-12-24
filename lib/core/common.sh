@@ -21,7 +21,6 @@ source "$HOP_LIB_DIR/core/ui.sh"
 
 source "$HOP_LIB_DIR/commands/create.sh"
 source "$HOP_LIB_DIR/commands/list.sh"
-source "$HOP_LIB_DIR/commands/show.sh"
 source "$HOP_LIB_DIR/commands/edit.sh"
 source "$HOP_LIB_DIR/commands/delete.sh"
 source "$HOP_LIB_DIR/commands/comment.sh"

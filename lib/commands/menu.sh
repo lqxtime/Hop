@@ -110,9 +110,8 @@ show_main_menu() {
     printf '\r\033[2K\n'
     show_menu_row 1 "Create" "Create a new connection script" "$selected"
     show_menu_row 2 "List" "List scripts and connect" "$selected"
-    show_menu_row 3 "Show" "Show script content" "$selected"
-    show_menu_row 4 "Edit" "Edit a script" "$selected"
-    show_menu_row 5 "Delete" "Delete a script and its stored credential" "$selected"
+    show_menu_row 3 "Edit" "Edit a script" "$selected"
+    show_menu_row 4 "Delete" "Delete a script and its stored credential" "$selected"
     printf '\r\033[2K\n'
     if [[ -t 0 ]]; then
         printf '\r\033[2K%s\n' "${GRAY}↑↓  |  Enter  |  M More  |  Q Quit${NC}"
@@ -265,18 +264,11 @@ interactive_main_menu() {
             3)
                 if menu_select_script; then
                     _hop_menu_begin_command
-                    show_script "$MENU_SELECTED_NAME" || rc=$?
-                    _hop_menu_exit "$rc"
-                fi
-                ;;
-            4)
-                if menu_select_script; then
-                    _hop_menu_begin_command
                     edit_script "$MENU_SELECTED_NAME" || rc=$?
                     _hop_menu_exit "$rc"
                 fi
                 ;;
-            5)
+            4)
                 if menu_select_script; then
                     _hop_menu_begin_command
                     delete_script "$MENU_SELECTED_NAME" || rc=$?
@@ -308,14 +300,14 @@ interactive_main_menu() {
                 fi
                 ;;
             DOWN)
-                if [ "$current_option" -lt 5 ]; then
+                if [ "$current_option" -lt 4 ]; then
                     current_option=$((current_option + 1))
                 fi
                 ;;
             TOP) current_option=1 ;;
-            BOTTOM) current_option=5 ;;
+            BOTTOM) current_option=4 ;;
             ENTER) _hop_menu_launch "$current_option" ;;
-            CHAR:1 | CHAR:2 | CHAR:3 | CHAR:4 | CHAR:5)
+            CHAR:1 | CHAR:2 | CHAR:3 | CHAR:4)
                 _hop_menu_launch "${key#CHAR:}"
                 ;;
             MORE)

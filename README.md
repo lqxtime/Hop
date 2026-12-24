@@ -32,9 +32,9 @@ AI is where hop is heading: creating connections from natural language, explaini
 
 - **One command to connect** — create a password-filling SSH connection script and run it with `ssh-<name>`
 - **No plaintext passwords** — scripts only reference the keyring service `hop:<name>`; passwords never appear in files or shell history
-- **Full lifecycle** — create, list, show (masked by default), edit, delete, backup, and restore
+- **Full lifecycle** — create, list, edit, delete, backup, and restore
 - **Readable server list** — pickers show each script's target host and note as `host - comment`; annotate with `hop comment` or `hop create ... [comment]`
-- **Legacy friendly** — existing inline-password `ssh-*` scripts work with masked display, editing, and cleanup on delete
+- **Legacy friendly** — existing inline-password `ssh-*` scripts work with editing and cleanup on delete
 - **Fast terminal UX** — mole-style interactive menu and `hop list` connect picker; press Enter on a script to connect directly
 - **Shell completion** — bash, zsh, and fish
 - **Respectful output** — honors `NO_COLOR`, `TERM=dumb`, and non-terminal runs
@@ -95,9 +95,8 @@ Run `hop` with no arguments on a terminal to open the interactive menu:
 
 ➤ 1. Create      Create a new connection script
   2. List        List scripts and connect
-  3. Show        Show script content
-  4. Edit        Edit a script
-  5. Delete      Delete a script and its stored credential
+  3. Edit        Edit a script
+  4. Delete      Delete a script and its stored credential
 
 ↑↓  |  Enter  |  M More  |  Q Quit
 ```
@@ -106,11 +105,11 @@ Run `hop` with no arguments on a terminal to open the interactive menu:
 | --- | --- |
 | `↑` `↓` / `j` `k` | Move the cursor |
 | `Enter` | Run the selected item |
-| `1`–`5` | Jump straight to an item |
+| `1`–`4` | Jump straight to an item |
 | `M` | Show full help |
 | `Q` | Quit |
 
-Show, Edit, and Delete open a script picker first. On non-terminal runs (pipes, scripts), `hop` prints help instead of the menu.
+Edit and Delete open a script picker first. On non-terminal runs (pipes, scripts), `hop` prints help instead of the menu.
 
 `hop list` opens an arrow-key connect picker on a terminal: `↑`/`↓` move, `1`–`N` connect directly, `Enter` connects the highlighted script, and `Q` quits. Each row shows the target host and note as `host - comment`. Piped or non-terminal output prints a plain list.
 
@@ -144,7 +143,6 @@ SSH Scripts (2)
 | --- | --- |
 | `create <name> <user> <host> [comment]` | Create a connection script with an optional note; password is prompted and saved in the system keyring |
 | `list` / `ls` | List scripts with host and note; `Enter` connects to the selected server (plain list when piped) |
-| `show` / `cat` `<index\|name> [--reveal]` | Show script content, masked by default |
 | `edit` / `vi` / `nano` `<index\|name>` | Edit a script in `$EDITOR` (default: nano) |
 | `delete` / `rm` / `del` `<index\|name>` | Delete a script and its stored credential |
 | `comment` / `note` `<index\|name> [text\|--clear]` | Show or set the script note displayed in pickers |
@@ -154,7 +152,7 @@ SSH Scripts (2)
 | `help [command]` | Show help |
 | `version` | Show version |
 
-Indexes from `list` work with `show` / `edit` / `delete`, for example `hop delete 1`. Every subcommand supports `-h` / `--help`.
+Indexes from `list` work with `edit` / `delete`, for example `hop delete 1`. Every subcommand supports `-h` / `--help`.
 
 ## 🔐 Credential storage
 
@@ -199,7 +197,7 @@ hop/
 │   │   ├── keyring.sh      # System keyring backends (macOS Keychain, Linux secret-tool)
 │   │   ├── log.sh          # log_* / die
 │   │   └── ui.sh           # banner, help, version
-│   └── commands/           # create / list / show / edit / delete / comment / backup / restore / completion / menu
+│   └── commands/           # create / list / edit / delete / comment / backup / restore / completion / menu
 └── tests/
     └── smoke.sh            # Sandbox smoke tests
 ```

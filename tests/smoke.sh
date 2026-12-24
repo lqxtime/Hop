@@ -20,7 +20,7 @@ if [ "$(uname -s)" = "Linux" ]; then
     export HOP_SECRET_TOOL_BIN="$SANDBOX/missing-secret-tool"
 fi
 
-# A legacy-style script with an inline password, used to check masking.
+# A legacy-style script with an inline password.
 cat > "$HOP_SCRIPTS_DIR/ssh-demo" << 'EOF'
 #!/usr/bin/env expect -f
 spawn /usr/bin/ssh demo@192.0.2.10
@@ -66,13 +66,6 @@ check_status "help exits 0" 0 "$("$HOP" --help > /dev/null; echo $?)"
 
 out=$("$HOP" list)
 check_contains "list shows demo script" "$out" "ssh-demo"
-
-out=$("$HOP" show demo)
-check_contains "show masks inline password" "$out" 'send "***"'
-check_status "show hides real password" 1 "$([[ "$out" == *s3cret* ]] && echo 0 || echo 1)"
-
-out=$("$HOP" show demo --reveal)
-check_contains "show --reveal prints password" "$out" "s3cret"
 
 out=$("$HOP" list)
 check_contains "list shows target host" "$out" "192.0.2.10"

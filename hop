@@ -40,7 +40,6 @@ main() {
     case "$command" in
         create) create_script "$@" ;;
         list | ls) list_scripts "$@" ;;
-        show | cat) show_script "$@" ;;
         edit | vi | nano) edit_script "$@" ;;
         delete | rm | del) delete_script "$@" ;;
         comment | note) comment_script "$@" ;;

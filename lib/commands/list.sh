@@ -1,6 +1,6 @@
 #!/bin/bash
 # hop - list command
-# Lists ssh-* scripts numbered in the same order show/edit/delete use.
+# Lists ssh-* scripts numbered in the same order edit/delete use.
 # On a terminal the list is an interactive connect picker.
 
 set -euo pipefail
@@ -11,7 +11,7 @@ Usage: hop list
 
 List SSH connection scripts. On a terminal, select a script with the arrow
 keys and press Enter to connect; number keys connect directly. Piped output
-prints a plain list. Indexes work with show / edit / delete.
+prints a plain list. Indexes work with edit / delete.
 
 Options:
   -h, --help       Show this help

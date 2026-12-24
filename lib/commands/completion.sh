@@ -24,7 +24,7 @@ print_bash_completion() {
 _hop_completion() {
     local cur commands scripts file name
     cur="${COMP_WORDS[COMP_CWORD]}"
-    commands="create list ls show cat edit vi nano delete rm del comment note backup bak restore help version completion"
+    commands="create list ls edit vi nano delete rm del comment note backup bak restore help version completion"
 
     if [ "$COMP_CWORD" -eq 1 ]; then
         COMPREPLY=($(compgen -W "$commands" -- "$cur"))
@@ -32,9 +32,9 @@ _hop_completion() {
     fi
 
     case "${COMP_WORDS[1]}" in
-        show | cat | edit | vi | nano | delete | rm | del | comment | note)
+        edit | vi | nano | delete | rm | del | comment | note)
             if [[ "$cur" == -* ]]; then
-                COMPREPLY=($(compgen -W "--reveal --help" -- "$cur"))
+                COMPREPLY=($(compgen -W "--help" -- "$cur"))
                 return 0
             fi
             scripts=""
@@ -70,7 +70,6 @@ _hop() {
     commands=(
         'create:Create an SSH connection script'
         'list:List scripts and connect'
-        'show:Show script content'
         'edit:Edit a script'
         'delete:Delete a script and its stored credential'
         'comment:Show or set a script description'
@@ -87,7 +86,7 @@ _hop() {
     fi
 
     case "${words[2]}" in
-        show|cat|edit|vi|nano|delete|rm|del|comment|note)
+        edit|vi|nano|delete|rm|del|comment|note)
             _hop_script_names
             ;;
         restore)
@@ -109,7 +108,6 @@ print_fish_completion() {
     cat << 'EOF'
 complete -c hop -f -n "__fish_use_subcommand" -a create -d 'Create an SSH connection script'
 complete -c hop -f -n "__fish_use_subcommand" -a list -d 'List scripts and connect'
-complete -c hop -f -n "__fish_use_subcommand" -a show -d 'Show script content'
 complete -c hop -f -n "__fish_use_subcommand" -a edit -d 'Edit a script'
 complete -c hop -f -n "__fish_use_subcommand" -a delete -d 'Delete a script and its stored credential'
 complete -c hop -f -n "__fish_use_subcommand" -a comment -d 'Show or set a script description'
@@ -131,8 +129,7 @@ function __hop_backup_dirs
     end
 end
 
-complete -c hop -f -n "__fish_seen_subcommand_from show cat edit vi nano delete rm del comment note" -a "(__hop_script_names)"
-complete -c hop -f -n "__fish_seen_subcommand_from show cat" -l reveal -d 'Show raw content without masking'
+complete -c hop -f -n "__fish_seen_subcommand_from edit vi nano delete rm del comment note" -a "(__hop_script_names)"
 complete -c hop -f -n "__fish_seen_subcommand_from restore" -a "(__hop_backup_dirs)"
 complete -c hop -f -n "__fish_seen_subcommand_from completion" -a "bash zsh fish"
 EOF
