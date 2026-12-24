@@ -89,9 +89,9 @@ Run `hop` with no arguments on a terminal to open the interactive menu:
  _
 | |__   ___  _ __
 | '_ \ / _ \| '_ \    github.com/lqxtime/hop
-| | | | (_) | |_) |
-|_| |_|\___/| .__/    Smarter SSH, one hop away.
-            |_|       v1.0.0
+| | | | (_) | |_) |    Smarter SSH, one hop away.
+|_| |_|\___/| .__/    v1.0.0
+            |_|
 
 ➤ 1. Create      Create a new connection script
   2. List        List scripts and connect

@@ -9,9 +9,9 @@ show_menu_banner() {
 ${GREEN} _${NC}
 ${GREEN}| |__   ___  _ __${NC}
 ${GREEN}| '_ \ / _ \| '_ \\${NC}    ${BLUE}github.com/lqxtime/hop${NC}
-${GREEN}| | | | (_) | |_) |${NC}
-${GREEN}|_| |_|\___/| .__/${NC}    ${GREEN}${HOP_TAGLINE}${NC}
-${GREEN}            |_|${NC}       ${GRAY}v${HOP_VERSION}${NC}
+${GREEN}| | | | (_) | |_) |${NC}   ${GREEN}${HOP_TAGLINE}${NC}
+${GREEN}|_| |_|\___/| .__/${NC}    ${GRAY}v${HOP_VERSION}${NC}
+${GREEN}            |_|${NC}
 
 EOF
 }
