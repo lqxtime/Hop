@@ -1,0 +1,67 @@
+#!/bin/bash
+# Hopper - SSH connection script manager.
+# Main CLI entrypoint. Routes subcommands to lib/commands/*.sh.
+
+set -euo pipefail
+
+# Resolve the directory holding this entrypoint so lib/ sits next to it even
+# when hop is invoked through a symlink elsewhere on PATH.
+_hop_invoked="${BASH_SOURCE[0]}"
+_hop_link_hops=0
+while [ -L "$_hop_invoked" ]; do
+    _hop_link_hops=$((_hop_link_hops + 1))
+    if [ "$_hop_link_hops" -gt 32 ]; then
+        printf '%s\n' 'hop: too many symlink hops resolving the entrypoint' >&2
+        exit 1
+    fi
+    _hop_dir="$(cd -P "$(dirname "$_hop_invoked")" && pwd)"
+    _hop_invoked="$(readlink "$_hop_invoked")"
+    [[ "$_hop_invoked" != /* ]] && _hop_invoked="$_hop_dir/$_hop_invoked"
+done
+unset _hop_link_hops _hop_dir
+HOP_DIR="$(cd -P "$(dirname "$_hop_invoked")" && pwd)"
+unset _hop_invoked
+
+if [[ ! -f "$HOP_DIR/lib/core/common.sh" ]]; then
+    printf 'hop: missing library directory: %s/lib/core\n' "$HOP_DIR" >&2
+    exit 1
+fi
+
+source "$HOP_DIR/lib/core/common.sh"
+
+trap cleanup_temp_files EXIT INT TERM
+
+main() {
+    local command="${1:-}"
+    if [ $# -gt 0 ]; then
+        shift
+    fi
+
+    case "$command" in
+        create) create_script "$@" ;;
+        list | ls) list_scripts "$@" ;;
+        show | cat) show_script "$@" ;;
+        edit | vi | nano) edit_script "$@" ;;
+        delete | rm | del) delete_script "$@" ;;
+        backup | bak) backup_scripts "$@" ;;
+        restore) restore_backup "$@" ;;
+        completion) completion_script "$@" ;;
+        help | -h | --help)
+            if [ $# -gt 0 ]; then
+                show_command_help "$@"
+            else
+                show_help
+            fi
+            ;;
+        version | -V | --version) show_version ;;
+        "") show_help ;;
+        *)
+            # Errors belong on stderr so piping stdout keeps the diagnostic visible.
+            echo "未知命令: ${command}" >&2
+            echo "使用 'hop --help' 查看用法。" >&2
+            exit 1
+            ;;
+    esac
+}
+
+main "$@"

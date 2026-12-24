@@ -1,0 +1,23 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Syntax check
+        run: |
+          bash -n hop install.sh tests/smoke.sh lib/core/*.sh lib/commands/*.sh
+
+      - name: Smoke tests
+        run: bash tests/smoke.sh
+
+      - name: Completion scripts parse
+        run: |
+          ./hop completion bash | bash -n
+          ./hop completion zsh > /tmp/hop.zsh && zsh -n /tmp/hop.zsh
