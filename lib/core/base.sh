@@ -16,7 +16,7 @@ readonly HOP_BASE_LOADED=1
 # ============================================================================
 
 readonly HOP_VERSION="1.0.0"
-readonly HOP_TAGLINE="SSH 连接脚本管理器"
+readonly HOP_TAGLINE="新一代 AI SSH 管理器"
 
 SCRIPTS_DIR="${HOP_SCRIPTS_DIR:-$HOME/.ssh/scripts}"
 SSH_DIR="${HOP_SSH_DIR:-$HOME/.ssh}"
