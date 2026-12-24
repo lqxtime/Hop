@@ -91,7 +91,7 @@ Run `hop` with no arguments on a terminal to open the interactive menu:
 | '_ \ / _ \| '_ \    github.com/lqxtime/hop
 | | | | (_) | |_) |
 |_| |_|\___/| .__/    Smarter SSH, one hop away.
-            |_|
+            |_|       v1.0.0
 
 ➤ 1. Create      Create a new connection script
   2. List        List scripts and connect
@@ -99,7 +99,7 @@ Run `hop` with no arguments on a terminal to open the interactive menu:
   4. Edit        Edit a script
   5. Delete      Delete a script and its stored credential
 
-↑↓  |  Enter  |  M More  |  V Version  |  Q Quit
+↑↓  |  Enter  |  M More  |  Q Quit
 ```
 
 | Key | Action |
@@ -108,7 +108,6 @@ Run `hop` with no arguments on a terminal to open the interactive menu:
 | `Enter` | Run the selected item |
 | `1`–`5` | Jump straight to an item |
 | `M` | Show full help |
-| `V` | Show version |
 | `Q` | Quit |
 
 Show, Edit, and Delete open a script picker first. On non-terminal runs (pipes, scripts), `hop` prints help instead of the menu.

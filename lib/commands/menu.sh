@@ -11,13 +11,13 @@ ${GREEN}| |__   ___  _ __${NC}
 ${GREEN}| '_ \ / _ \| '_ \\${NC}    ${BLUE}github.com/lqxtime/hop${NC}
 ${GREEN}| | | | (_) | |_) |${NC}
 ${GREEN}|_| |_|\___/| .__/${NC}    ${GREEN}${HOP_TAGLINE}${NC}
-${GREEN}            |_|${NC}
+${GREEN}            |_|${NC}       ${GRAY}v${HOP_VERSION}${NC}
 
 EOF
 }
 
 # Read one key press and print a token: UP, DOWN, TOP, BOTTOM, ENTER, MORE,
-# VERSION, QUIT, CHAR:<c> or OTHER. Bash 3.2 rejects fractional read timeouts,
+# QUIT, CHAR:<c> or OTHER. Bash 3.2 rejects fractional read timeouts,
 # so the escape-sequence tail waits a full second.
 read_key() {
     local key="" rest="" sequence="" read_status=0
@@ -60,7 +60,6 @@ read_key() {
         j | J) echo "DOWN" ;;
         k | K) echo "UP" ;;
         m | M) echo "MORE" ;;
-        v | V) echo "VERSION" ;;
         q | Q | $'\x03') echo "QUIT" ;;
         [[:print:]]) echo "CHAR:$key" ;;
         *) echo "OTHER" ;;
@@ -116,7 +115,7 @@ show_main_menu() {
     show_menu_row 5 "Delete" "Delete a script and its stored credential" "$selected"
     printf '\r\033[2K\n'
     if [[ -t 0 ]]; then
-        printf '\r\033[2K%s\n' "${GRAY}↑↓  |  Enter  |  M More  |  V Version  |  Q Quit${NC}"
+        printf '\r\033[2K%s\n' "${GRAY}↑↓  |  Enter  |  M More  |  Q Quit${NC}"
         printf '\r\033[2K\n'
     fi
     printf '\033[J'
@@ -322,11 +321,6 @@ interactive_main_menu() {
             MORE)
                 _hop_menu_begin_command
                 show_help
-                _hop_menu_exit 0
-                ;;
-            VERSION)
-                _hop_menu_begin_command
-                show_version
                 _hop_menu_exit 0
                 ;;
             QUIT) _hop_menu_exit 0 ;;
