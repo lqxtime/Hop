@@ -69,7 +69,7 @@ _hop() {
     local -a commands
     commands=(
         'create:Create an SSH connection script'
-        'list:List all scripts'
+        'list:List scripts and connect'
         'show:Show script content'
         'edit:Edit a script'
         'delete:Delete a script and its stored credential'
@@ -107,7 +107,7 @@ EOF
 print_fish_completion() {
     cat << 'EOF'
 complete -c hop -f -n "__fish_use_subcommand" -a create -d 'Create an SSH connection script'
-complete -c hop -f -n "__fish_use_subcommand" -a list -d 'List all scripts'
+complete -c hop -f -n "__fish_use_subcommand" -a list -d 'List scripts and connect'
 complete -c hop -f -n "__fish_use_subcommand" -a show -d 'Show script content'
 complete -c hop -f -n "__fish_use_subcommand" -a edit -d 'Edit a script'
 complete -c hop -f -n "__fish_use_subcommand" -a delete -d 'Delete a script and its stored credential'

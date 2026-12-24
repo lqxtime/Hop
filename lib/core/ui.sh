@@ -30,7 +30,7 @@ show_help() {
     echo "Commands:"
     echo "  (no arguments)                  Open the interactive menu"
     echo "  create <name> <user> <host>     Create a connection script (password prompts via keyring)"
-    echo "  list                            List all scripts (alias: ls)"
+    echo "  list                            List scripts and connect interactively (alias: ls)"
     echo "  show <index|name> [--reveal]    Show script content, masked by default (alias: cat)"
     echo "  edit <index|name>               Edit a script in \$EDITOR (default: nano)"
     echo "  delete <index|name>             Delete a script and its stored credential (aliases: rm, del)"

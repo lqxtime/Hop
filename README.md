@@ -34,7 +34,7 @@ AI is where hop is heading: creating connections from natural language, explaini
 - **No plaintext passwords** — scripts only reference the keyring service `hop:<name>`; passwords never appear in files or shell history
 - **Full lifecycle** — create, list, show (masked by default), edit, delete, backup, and restore
 - **Legacy friendly** — existing inline-password `ssh-*` scripts work with masked display, editing, and cleanup on delete
-- **Fast terminal UX** — mole-style interactive menu with arrow-key navigation and a script picker
+- **Fast terminal UX** — mole-style interactive menu and `hop list` connect picker; press Enter on a script to connect directly
 - **Shell completion** — bash, zsh, and fish
 - **Respectful output** — honors `NO_COLOR`, `TERM=dumb`, and non-terminal runs
 - **Portable core** — bash 3.2 compatible, macOS Keychain and Linux/WSL Secret Service backends
@@ -93,7 +93,7 @@ Run `hop` with no arguments on a terminal to open the interactive menu:
             |_|
 
 ➤ 1. Create      Create a new connection script
-  2. List        List all scripts
+  2. List        List scripts and connect
   3. Show        Show script content
   4. Edit        Edit a script
   5. Delete      Delete a script and its stored credential
@@ -112,11 +112,13 @@ Run `hop` with no arguments on a terminal to open the interactive menu:
 
 Show, Edit, and Delete open a script picker first. On non-terminal runs (pipes, scripts), `hop` prints help instead of the menu.
 
+`hop list` opens an arrow-key connect picker on a terminal: `↑`/`↓` move, `1`–`N` connect directly, `Enter` connects the highlighted script, and `Q` quits. Piped or non-terminal output prints a plain list.
+
 Or use subcommands directly:
 
 ```bash
 hop create myserver user 192.168.1.100   # create a script; password prompts via system keyring
-hop list                                 # list all scripts
+hop list                                 # select a server and connect
 ~/.ssh/scripts/ssh-myserver              # connect
 ```
 
@@ -128,9 +130,9 @@ $ hop list
 SSH Scripts (2)
 
   ➤ 1. ssh-A100
-  ➤ 2. ssh-x60
+    2. ssh-x60
 
-  • Total: 2 script(s)
+  ↑↓  |  Enter Connect  |  Q Quit
 ```
 
 ## 🛠 Commands
@@ -138,7 +140,7 @@ SSH Scripts (2)
 | Command | Description |
 | --- | --- |
 | `create <name> <user> <host>` | Create a connection script; password is prompted and saved in the system keyring |
-| `list` / `ls` | List all scripts |
+| `list` / `ls` | List scripts interactively; `Enter` connects to the selected server (plain list when piped) |
 | `show` / `cat` `<index\|name> [--reveal]` | Show script content, masked by default |
 | `edit` / `vi` / `nano` `<index\|name>` | Edit a script in `$EDITOR` (default: nano) |
 | `delete` / `rm` / `del` `<index\|name>` | Delete a script and its stored credential |

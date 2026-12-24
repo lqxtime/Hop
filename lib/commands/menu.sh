@@ -92,7 +92,7 @@ show_main_menu() {
 
     printf '\r\033[2K\n'
     show_menu_row 1 "Create" "Create a new connection script" "$selected"
-    show_menu_row 2 "List" "List all scripts" "$selected"
+    show_menu_row 2 "List" "List scripts and connect" "$selected"
     show_menu_row 3 "Show" "Show script content" "$selected"
     show_menu_row 4 "Edit" "Edit a script" "$selected"
     show_menu_row 5 "Delete" "Delete a script and its stored credential" "$selected"
