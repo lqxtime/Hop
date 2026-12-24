@@ -33,6 +33,7 @@ AI is where hop is heading: creating connections from natural language, explaini
 - **One command to connect** — create a password-filling SSH connection script and run it with `ssh-<name>`
 - **No plaintext passwords** — scripts only reference the keyring service `hop:<name>`; passwords never appear in files or shell history
 - **Full lifecycle** — create, list, show (masked by default), edit, delete, backup, and restore
+- **Readable server list** — pickers show each script's target host and note as `host - comment`; annotate with `hop comment` or `hop create ... [comment]`
 - **Legacy friendly** — existing inline-password `ssh-*` scripts work with masked display, editing, and cleanup on delete
 - **Fast terminal UX** — mole-style interactive menu and `hop list` connect picker; press Enter on a script to connect directly
 - **Shell completion** — bash, zsh, and fish
@@ -85,11 +86,11 @@ hop completion fish > ~/.config/fish/completions/hop.fish
 Run `hop` with no arguments on a terminal to open the interactive menu:
 
 ```text
- _                    github.com/lqxtime/hop
+ _
 | |__   ___  _ __
-| '_ \ / _ \| '_ \    Smarter SSH, one hop away.
+| '_ \ / _ \| '_ \    github.com/lqxtime/hop
 | | | | (_) | |_) |
-|_| |_|\___/| .__/
+|_| |_|\___/| .__/    Smarter SSH, one hop away.
             |_|
 
 ➤ 1. Create      Create a new connection script
@@ -112,14 +113,17 @@ Run `hop` with no arguments on a terminal to open the interactive menu:
 
 Show, Edit, and Delete open a script picker first. On non-terminal runs (pipes, scripts), `hop` prints help instead of the menu.
 
-`hop list` opens an arrow-key connect picker on a terminal: `↑`/`↓` move, `1`–`N` connect directly, `Enter` connects the highlighted script, and `Q` quits. Piped or non-terminal output prints a plain list.
+`hop list` opens an arrow-key connect picker on a terminal: `↑`/`↓` move, `1`–`N` connect directly, `Enter` connects the highlighted script, and `Q` quits. Each row shows the target host and note as `host - comment`. Piped or non-terminal output prints a plain list.
+
+Set or update a note with `hop comment <index|name> "text"`; `hop comment <index|name> --clear` removes it. Notes are stored in the script as `# hop-comment: ...` and survive backup, restore, and editing.
 
 Or use subcommands directly:
 
 ```bash
-hop create myserver user 192.168.1.100   # create a script; password prompts via system keyring
-hop list                                 # select a server and connect
-~/.ssh/scripts/ssh-myserver              # connect
+hop create myserver user 192.168.1.100 "Test box"   # create a script with an optional note
+hop comment myserver "Primary staging box"          # set or update the note
+hop list                                            # select a server and connect
+~/.ssh/scripts/ssh-myserver                         # connect
 ```
 
 Add `~/.ssh/scripts` to `PATH` to run `ssh-myserver` directly from any directory.
@@ -129,8 +133,8 @@ $ hop list
 
 SSH Scripts (2)
 
-  ➤ 1. ssh-A100
-    2. ssh-x60
+➤ 1. ssh-web  192.0.2.10 - Public web server
+  2. ssh-gpu  192.0.2.20:65022 - GPU training box
 
   ↑↓  |  Enter Connect  |  Q Quit
 ```
@@ -139,11 +143,12 @@ SSH Scripts (2)
 
 | Command | Description |
 | --- | --- |
-| `create <name> <user> <host>` | Create a connection script; password is prompted and saved in the system keyring |
-| `list` / `ls` | List scripts interactively; `Enter` connects to the selected server (plain list when piped) |
+| `create <name> <user> <host> [comment]` | Create a connection script with an optional note; password is prompted and saved in the system keyring |
+| `list` / `ls` | List scripts with host and note; `Enter` connects to the selected server (plain list when piped) |
 | `show` / `cat` `<index\|name> [--reveal]` | Show script content, masked by default |
 | `edit` / `vi` / `nano` `<index\|name>` | Edit a script in `$EDITOR` (default: nano) |
 | `delete` / `rm` / `del` `<index\|name>` | Delete a script and its stored credential |
+| `comment` / `note` `<index\|name> [text\|--clear]` | Show or set the script note displayed in pickers |
 | `backup` / `bak` | Back up all scripts to `~/.ssh/scripts_backup_<timestamp>` |
 | `restore <backup-dir>` | Restore from a backup (only `~/.ssh/scripts_backup_*` accepted) |
 | `completion <bash\|zsh\|fish>` | Print the completion script for a shell |
@@ -190,12 +195,12 @@ hop/
 ├── install.sh              # Install (symlink into ~/.local/bin)
 ├── lib/
 │   ├── core/
-│   │   ├── base.sh         # Constants, platform detection, palette, icons, validation, script discovery
+│   │   ├── base.sh         # Constants, platform detection, palette, icons, validation, discovery, metadata
 │   │   ├── common.sh       # Single loading entry
 │   │   ├── keyring.sh      # System keyring backends (macOS Keychain, Linux secret-tool)
 │   │   ├── log.sh          # log_* / die
 │   │   └── ui.sh           # banner, help, version
-│   └── commands/           # create / list / show / edit / delete / backup / restore / completion / menu
+│   └── commands/           # create / list / show / edit / delete / comment / backup / restore / completion / menu
 └── tests/
     └── smoke.sh            # Sandbox smoke tests
 ```

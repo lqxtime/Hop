@@ -23,6 +23,8 @@ EOF
 interactive_connect_list() {
     local total=$1
     local selected=1 key i choice
+    local name_width
+    name_width=$(script_label_width)
     local original_stty=""
     original_stty=$(stty -g 2> /dev/null || true)
 
@@ -47,11 +49,7 @@ interactive_connect_list() {
         printf '\r\033[2K%s\n' "${BLUE}SSH Scripts (${total})${NC}"
         printf '\r\033[2K\n'
         for i in "${!SCRIPT_NAMES[@]}"; do
-            if [ $((i + 1)) -eq "$selected" ]; then
-                printf '\r\033[2K%s%s %d. ssh-%s%s\n' "$CYAN" "$ICON_ARROW" "$((i + 1))" "${SCRIPT_NAMES[$i]}" "$NC"
-            else
-                printf '\r\033[2K  %d. ssh-%s\n' "$((i + 1))" "${SCRIPT_NAMES[$i]}"
-            fi
+            show_script_picker_row "$((i + 1))" "${SCRIPT_NAMES[$i]}" "$selected" "$name_width"
         done
         printf '\r\033[2K\n'
         printf '\r\033[2K%s\n' "${GRAY}↑↓  |  Enter Connect  |  Q Quit${NC}"
@@ -132,8 +130,17 @@ list_scripts() {
     echo ""
 
     local i
+    local name_width
+    name_width=$(script_label_width)
     for i in "${!SCRIPT_NAMES[@]}"; do
-        echo -e "  ${CYAN}${ICON_ARROW}${NC} $((i + 1)). ssh-${SCRIPT_NAMES[$i]}"
+        local label="ssh-${SCRIPT_NAMES[$i]}"
+        local summary
+        summary=$(script_summary "${SCRIPTS_DIR}/${label}")
+        printf '  %s%s%s %d. %-*s' "$CYAN" "$ICON_ARROW" "$NC" "$((i + 1))" "$name_width" "$label"
+        if [ -n "$summary" ]; then
+            printf '  %s' "$summary"
+        fi
+        printf '\n'
     done
     echo ""
     echo -e "  ${GRAY}${ICON_LIST} Total: ${#SCRIPT_NAMES[@]} script(s)${NC}"

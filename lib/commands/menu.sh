@@ -6,11 +6,11 @@ set -euo pipefail
 
 show_menu_banner() {
     cat << EOF
-${GREEN} _${NC}                    ${BLUE}github.com/lqxtime/hop${NC}
+${GREEN} _${NC}
 ${GREEN}| |__   ___  _ __${NC}
-${GREEN}| '_ \ / _ \| '_ \\${NC}    ${GREEN}${HOP_TAGLINE}${NC}
+${GREEN}| '_ \ / _ \| '_ \\${NC}    ${BLUE}github.com/lqxtime/hop${NC}
 ${GREEN}| | | | (_) | |_) |${NC}
-${GREEN}|_| |_|\___/| .__/${NC}
+${GREEN}|_| |_|\___/| .__/${NC}    ${GREEN}${HOP_TAGLINE}${NC}
 ${GREEN}            |_|${NC}
 
 EOF
@@ -81,6 +81,24 @@ show_menu_row() {
     fi
 }
 
+# Print one script picker row with host and comment metadata.
+# Usage: show_script_picker_row <number> <name> <selected> <name_width>
+show_script_picker_row() {
+    local number=$1
+    local name=$2
+    local selected=$3
+    local name_width=$4
+    local label="ssh-${name}"
+    local summary
+    summary=$(script_summary "${SCRIPTS_DIR}/${label}")
+
+    if [ "$selected" = "$number" ]; then
+        printf '\r\033[2K%s%s %d. %-*s%s  %s\n' "$CYAN" "$ICON_ARROW" "$number" "$name_width" "$label" "$NC" "$summary"
+    else
+        printf '\r\033[2K  %d. %-*s  %s\n' "$number" "$name_width" "$label" "$summary"
+    fi
+}
+
 show_main_menu() {
     local selected=$1
     local line
@@ -115,17 +133,15 @@ menu_select_script() {
     fi
 
     local selected=1 key i choice
+    local name_width
+    name_width=$(script_label_width)
     while true; do
         printf '\033[H'
         printf '\r\033[2K\n'
         printf '\r\033[2K%s\n' "${BLUE}SSH Scripts (${total})${NC}"
         printf '\r\033[2K\n'
         for i in "${!SCRIPT_NAMES[@]}"; do
-            if [ $((i + 1)) -eq "$selected" ]; then
-                printf '\r\033[2K%s%s %d. ssh-%s%s\n' "$CYAN" "$ICON_ARROW" "$((i + 1))" "${SCRIPT_NAMES[$i]}" "$NC"
-            else
-                printf '\r\033[2K  %d. ssh-%s\n' "$((i + 1))" "${SCRIPT_NAMES[$i]}"
-            fi
+            show_script_picker_row "$((i + 1))" "${SCRIPT_NAMES[$i]}" "$selected" "$name_width"
         done
         printf '\r\033[2K\n'
         printf '\r\033[2K%s\n' "${GRAY}↑↓  |  Enter  |  Q Back${NC}"
@@ -161,9 +177,9 @@ menu_select_script() {
     done
 }
 
-# Prompt for the three create fields, then hand off to create_script.
+# Prompt for the create fields, then hand off to create_script.
 menu_create_flow() {
-    local name="" user="" server=""
+    local name="" user="" server="" comment=""
 
     printf '\n'
     log_info "Create SSH Script"
@@ -193,7 +209,11 @@ menu_create_flow() {
         return 1
     }
 
-    create_script "$name" "$user" "$server"
+    if ! read -r -p "Comment (optional): " comment; then
+        return 1
+    fi
+
+    create_script "$name" "$user" "$server" "$comment"
 }
 
 interactive_main_menu() {

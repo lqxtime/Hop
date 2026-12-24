@@ -195,3 +195,80 @@ ensure_scripts_dir() {
         die "Failed to set directory permissions 700: ${SCRIPTS_DIR}"
     fi
 }
+
+# ============================================================================
+# Script Metadata
+# ============================================================================
+
+# Parse a script into SCRIPT_HOST and SCRIPT_NOTE.
+# SCRIPT_HOST is the target host (with a non-default port appended) from the
+# ssh spawn/exec line; SCRIPT_NOTE is the `# hop-comment:` metadata line.
+load_script_metadata() {
+    local file=$1
+    SCRIPT_HOST=""
+    SCRIPT_NOTE=""
+    [ -f "$file" ] || return 0
+
+    local parsed
+    parsed=$(awk '
+        /^# hop-comment: / && note == "" {
+            note = $0
+            sub(/^# hop-comment: /, "", note)
+        }
+        host == "" && /^[[:space:]]*(spawn|exec)[[:space:]]+/ {
+            for (i = 1; i <= NF; i++) {
+                if ($i == "-p" || $i == "-P") {
+                    port = $(i + 1)
+                    i++
+                    continue
+                }
+                if ($i ~ /@/ && $i !~ /^-/) {
+                    split($i, parts, "@")
+                    host = parts[2]
+                    break
+                }
+            }
+        }
+        END {
+            if (host != "" && port != "" && port != "22") {
+                host = host ":" port
+            }
+            # The trailing sentinel keeps the empty note line when command
+            # substitution strips trailing newlines.
+            printf "%s\n%s\n.\n", host, note
+        }
+    ' "$file")
+    local sentinel=""
+    {
+        IFS= read -r SCRIPT_HOST
+        IFS= read -r SCRIPT_NOTE
+        IFS= read -r sentinel
+    } <<< "$parsed"
+}
+
+# Print "host - comment" (or whichever part exists) for a script file.
+script_summary() {
+    local file=$1
+    load_script_metadata "$file"
+    local summary="$SCRIPT_HOST"
+    if [ -n "$SCRIPT_NOTE" ]; then
+        if [ -n "$summary" ]; then
+            summary="${summary} - ${SCRIPT_NOTE}"
+        else
+            summary="${SCRIPT_NOTE}"
+        fi
+    fi
+    printf '%s\n' "$summary"
+}
+
+# Print the width of the longest ssh-<name> label among SCRIPT_NAMES.
+script_label_width() {
+    local width=0 name len
+    for name in "${SCRIPT_NAMES[@]}"; do
+        len=$(( ${#name} + 4 ))
+        if [ "$len" -gt "$width" ]; then
+            width=$len
+        fi
+    done
+    echo "$width"
+}

@@ -74,6 +74,21 @@ check_status "show hides real password" 1 "$([[ "$out" == *s3cret* ]] && echo 0 
 out=$("$HOP" show demo --reveal)
 check_contains "show --reveal prints password" "$out" "s3cret"
 
+out=$("$HOP" list)
+check_contains "list shows target host" "$out" "192.0.2.10"
+
+out=$("$HOP" comment demo "demo box")
+check_contains "comment sets note" "$out" "Comment for ssh-demo"
+out=$("$HOP" comment demo)
+check_contains "comment query returns note" "$out" "demo box"
+out=$("$HOP" list)
+check_contains "list shows host and note" "$out" "192.0.2.10 - demo box"
+
+out=$("$HOP" comment demo --clear)
+check_contains "comment clears note" "$out" "Cleared comment"
+out=$("$HOP" comment demo)
+check_contains "comment cleared query" "$out" "No comment set"
+
 out=$(EDITOR=/usr/bin/true "$HOP" edit demo)
 check_contains "edit succeeds" "$out" "Edited"
 

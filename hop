@@ -43,6 +43,7 @@ main() {
         show | cat) show_script "$@" ;;
         edit | vi | nano) edit_script "$@" ;;
         delete | rm | del) delete_script "$@" ;;
+        comment | note) comment_script "$@" ;;
         backup | bak) backup_scripts "$@" ;;
         restore) restore_backup "$@" ;;
         completion) completion_script "$@" ;;

@@ -34,6 +34,7 @@ show_help() {
     echo "  show <index|name> [--reveal]    Show script content, masked by default (alias: cat)"
     echo "  edit <index|name>               Edit a script in \$EDITOR (default: nano)"
     echo "  delete <index|name>             Delete a script and its stored credential (aliases: rm, del)"
+    echo "  comment <index|name> [text]     Show or set a script description (alias: note)"
     echo "  backup                          Back up all scripts (alias: bak)"
     echo "  restore <backup-dir>            Restore scripts from a backup"
     echo "  completion <bash|zsh|fish>      Print shell completion script"
@@ -64,6 +65,7 @@ show_command_help() {
         show | cat) show_show_help ;;
         edit | vi | nano) show_edit_help ;;
         delete | rm | del) show_delete_help ;;
+        comment | note) show_comment_help ;;
         backup | bak) show_backup_help ;;
         restore) show_restore_help ;;
         completion) show_completion_help ;;
