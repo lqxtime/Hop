@@ -28,6 +28,7 @@ show_help() {
     echo "管理 ~/.ssh/scripts/ssh-<名称> 连接脚本，密码保存在 macOS 系统钥匙串。"
     echo ""
     echo "命令:"
+    echo "  （无参数）                      启动交互式菜单"
     echo "  create <名称> <用户名> <地址>   创建连接脚本（密码由系统钥匙串交互输入）"
     echo "  list                            列出所有脚本（别名 ls）"
     echo "  show <序号|名称> [--reveal]     显示脚本内容，默认脱敏（别名 cat）"

@@ -122,6 +122,9 @@ check_status "completion rejects unknown shell" 1 "$rc"
 out=$("$HOP" --help)
 check_contains "help lists completion command" "$out" "completion <bash|zsh|fish>"
 
+out=$("$HOP")
+check_contains "bare hop without tty shows help" "$out" "用法: hop <命令> [参数]"
+
 if [ "$failures" -ne 0 ]; then
     echo "$failures check(s) failed"
     exit 1

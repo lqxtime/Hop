@@ -54,6 +54,29 @@ hop completion fish > ~/.config/fish/completions/hop.fish
 
 ## 快速开始
 
+直接在终端运行 `hop`，会进入交互式主菜单：
+
+```text
+██╗  ██╗ ██████╗ ██████╗ ██████╗ ███████╗██████╗
+██║  ██║██╔═══██╗██╔══██╗██╔══██╗██╔════╝██╔══██╗
+███████║██║   ██║██████╔╝██████╔╝█████╗  ██████╔╝  github.com/lqxtime/Hopper
+██╔══██║██║   ██║██╔═══╝ ██╔═══╝ ██╔══╝  ██╔══██╗  SSH 连接脚本管理器
+██║  ██║╚██████╔╝██║     ██║     ███████╗██║  ██║
+╚═╝  ╚═╝ ╚═════╝ ╚═╝     ╚═╝     ╚══════╝╚═╝  ╚═╝
+
+➤ 1. Create      创建 SSH 连接脚本
+  2. List        列出所有脚本
+  3. Show        查看脚本内容
+  4. Edit        编辑脚本
+  5. Delete      删除脚本及钥匙串凭据
+
+↑↓  |  Enter  |  M More  |  V Version  |  Q Quit
+```
+
+`↑↓` / `j` / `k` 移动，`Enter` 确认，数字键直接执行对应项，`M` 查看完整帮助，`V` 查看版本，`Q` 退出。Show / Edit / Delete 会先进入脚本选择列表；非终端环境（管道、脚本）下无参数运行会直接打印帮助。
+
+也可以直接用子命令：
+
 ```bash
 hop create myserver user 192.168.1.100   # 创建脚本，按提示输入密码
 hop list                                 # 列出所有脚本
@@ -120,7 +143,7 @@ Hopper/
 │   │   ├── common.sh       # 统一加载入口
 │   │   ├── log.sh          # log_* / die
 │   │   └── ui.sh           # banner、帮助、版本
-│   └── commands/           # create / list / show / edit / delete / backup / restore / completion
+│   └── commands/           # create / list / show / edit / delete / backup / restore / completion / menu
 └── tests/
     └── smoke.sh            # 沙箱冒烟测试
 ```

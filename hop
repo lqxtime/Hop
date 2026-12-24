@@ -54,7 +54,13 @@ main() {
             fi
             ;;
         version | -V | --version) show_version ;;
-        "") show_help ;;
+        "")
+            if [[ -t 0 && -t 1 ]]; then
+                interactive_main_menu
+            else
+                show_help
+            fi
+            ;;
         *)
             # Errors belong on stderr so piping stdout keeps the diagnostic visible.
             echo "未知命令: ${command}" >&2
