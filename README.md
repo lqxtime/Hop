@@ -16,9 +16,9 @@ An AI-native SSH manager for macOS, Linux, and Windows (WSL).
 ```text
  _
 | |__   ___  _ __
-| '_ \ / _ \| '_ \
-| | | | (_) | |_) |
-|_| |_|\___/| .__/  Smarter SSH, one hop away.
+| '_ \ / _ \| '_ \    github.com/lqxtime/hop
+| | | | (_) | |_) |   Smarter SSH, one hop away.
+|_| |_|\___/| .__/    v1.0.0
             |_|
 ```
 
