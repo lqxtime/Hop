@@ -69,10 +69,10 @@ out=$("$HOP" show demo --reveal)
 check_contains "show --reveal prints password" "$out" "s3cret"
 
 out=$(EDITOR=/usr/bin/true "$HOP" edit demo)
-check_contains "edit succeeds" "$out" "编辑完成"
+check_contains "edit succeeds" "$out" "Edited"
 
 out=$("$HOP" backup)
-check_contains "backup succeeds" "$out" "备份完成"
+check_contains "backup succeeds" "$out" "Backed up"
 
 rm -f "$HOP_SCRIPTS_DIR/ssh-demo"
 printf 'y\n' | "$HOP" restore "$HOP_SSH_DIR/scripts_backup_20260101_000000" > /dev/null
@@ -123,7 +123,7 @@ out=$("$HOP" --help)
 check_contains "help lists completion command" "$out" "completion <bash|zsh|fish>"
 
 out=$("$HOP")
-check_contains "bare hop without tty shows help" "$out" "用法: hop <命令> [参数]"
+check_contains "bare hop without tty shows help" "$out" "Usage: hop <command> [options]"
 
 if [ "$failures" -ne 0 ]; then
     echo "$failures check(s) failed"

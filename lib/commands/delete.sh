@@ -6,12 +6,12 @@ set -euo pipefail
 
 show_delete_help() {
     cat << 'EOF'
-用法: hop delete <序号|名称>
+Usage: hop delete <index|name>
 
-删除 SSH 连接脚本，并清理对应的系统钥匙串凭据（服务 hop:<名称>）。
+Delete an SSH connection script and its macOS Keychain item (service hop:<name>).
 
-选项:
-  -h, --help       显示帮助信息
+Options:
+  -h, --help       Show this help
 EOF
 }
 
@@ -21,28 +21,28 @@ delete_script() {
         return 0
     fi
     if [ $# -ne 1 ]; then
-        die "用法: hop delete <序号|名称>"
+        die "Usage: hop delete <index|name>"
     fi
 
     resolve_script "$1"
     local name=$RESOLVED_NAME
     local script_file="${SCRIPTS_DIR}/ssh-${name}"
 
-    log_warning "准备删除: ssh-${name}"
+    log_warning "Deleting ssh-${name}"
     local confirm=''
-    read -r -p "确认删除? (y/N): " confirm || confirm=''
+    read -r -p "Delete? (y/N): " confirm || confirm=''
     if [ "$confirm" != "y" ] && [ "$confirm" != "Y" ]; then
-        echo "已取消"
+        echo "Cancelled"
         return 0
     fi
 
     if ! rm -f -- "$script_file"; then
-        die "删除脚本文件失败: ${script_file}"
+        die "Failed to delete script file: ${script_file}"
     fi
-    log_success "已删除脚本文件: ssh-${name}"
+    log_success "Deleted script file: ssh-${name}"
 
     if [ ! -x "$SECURITY_BIN" ]; then
-        echo "未找到 ${SECURITY_BIN}，已跳过钥匙串凭据清理（仅删除了脚本文件）"
+        echo "${SECURITY_BIN} not found; skipped Keychain cleanup (script file removed only)"
         return 0
     fi
 
@@ -52,10 +52,10 @@ delete_script() {
     local rc=0
     out=$("$SECURITY_BIN" delete-generic-password -a "$USER" -s "${KEYCHAIN_SERVICE_PREFIX}${name}" 2>&1) || rc=$?
     if [ "$rc" -eq 0 ]; then
-        log_success "已删除钥匙串凭据: 服务 ${KEYCHAIN_SERVICE_PREFIX}${name}"
+        log_success "Deleted Keychain item: service ${KEYCHAIN_SERVICE_PREFIX}${name}"
     elif [ "$rc" -eq 44 ]; then
-        echo "  钥匙串中没有该脚本的凭据（旧版内嵌密码脚本无需清理）"
+        echo "  No Keychain item for this script (legacy inline-password scripts need no cleanup)"
     else
-        die "脚本文件已删除，但清理钥匙串凭据失败（退出码 ${rc}）: ${out}"
+        die "Script file deleted, but Keychain cleanup failed (exit ${rc}): ${out}"
     fi
 }

@@ -6,12 +6,12 @@ set -euo pipefail
 
 show_list_help() {
     cat << 'EOF'
-用法: hop list
+Usage: hop list
 
-列出所有 SSH 连接脚本，序号用于 show / edit / delete。
+List all SSH connection scripts. Indexes work with show / edit / delete.
 
-选项:
-  -h, --help       显示帮助信息
+Options:
+  -h, --help       Show this help
 EOF
 }
 
@@ -21,9 +21,9 @@ list_scripts() {
         return 0
     fi
     if [ $# -gt 0 ]; then
-        die "list 不接受参数: $*（使用 'hop list --help' 查看用法）"
+        die "list takes no arguments: $* (run 'hop list --help' for usage)"
     fi
-    [ -d "$SCRIPTS_DIR" ] || die "脚本目录不存在: ${SCRIPTS_DIR}"
+    [ -d "$SCRIPTS_DIR" ] || die "Scripts directory not found: ${SCRIPTS_DIR}"
 
     load_script_names
 
@@ -32,7 +32,7 @@ list_scripts() {
     echo ""
 
     if [ "${#SCRIPT_NAMES[@]}" -eq 0 ]; then
-        echo -e "  ${GRAY}${ICON_EMPTY} ${SCRIPTS_DIR} 中没有 ssh-* 脚本${NC}"
+        echo -e "  ${GRAY}${ICON_EMPTY} No ssh-* scripts in ${SCRIPTS_DIR}${NC}"
         echo ""
         return 0
     fi
@@ -42,5 +42,5 @@ list_scripts() {
         echo -e "  ${CYAN}${ICON_ARROW}${NC} $((i + 1)). ssh-${SCRIPT_NAMES[$i]}"
     done
     echo ""
-    echo -e "  ${GRAY}${ICON_LIST} 共 ${#SCRIPT_NAMES[@]} 个脚本${NC}"
+    echo -e "  ${GRAY}${ICON_LIST} Total: ${#SCRIPT_NAMES[@]} script(s)${NC}"
 }

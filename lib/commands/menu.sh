@@ -91,11 +91,11 @@ show_main_menu() {
     done
 
     printf '\r\033[2K\n'
-    show_menu_row 1 "Create" "创建 SSH 连接脚本" "$selected"
-    show_menu_row 2 "List" "列出所有脚本" "$selected"
-    show_menu_row 3 "Show" "查看脚本内容" "$selected"
-    show_menu_row 4 "Edit" "编辑脚本" "$selected"
-    show_menu_row 5 "Delete" "删除脚本及钥匙串凭据" "$selected"
+    show_menu_row 1 "Create" "Create a new connection script" "$selected"
+    show_menu_row 2 "List" "List all scripts" "$selected"
+    show_menu_row 3 "Show" "Show script content" "$selected"
+    show_menu_row 4 "Edit" "Edit a script" "$selected"
+    show_menu_row 5 "Delete" "Delete a script and its Keychain item" "$selected"
     printf '\r\033[2K\n'
     if [[ -t 0 ]]; then
         printf '\r\033[2K%s\n' "${GRAY}↑↓  |  Enter  |  M More  |  V Version  |  Q Quit${NC}"
@@ -110,7 +110,7 @@ menu_select_script() {
     local total=${#SCRIPT_NAMES[@]}
     if [ "$total" -eq 0 ]; then
         printf '\r\033[2K\n'
-        log_warning "没有找到任何 SSH 脚本（目录: ${SCRIPTS_DIR}）"
+        log_warning "No SSH scripts found (directory: ${SCRIPTS_DIR})"
         return 1
     fi
 
@@ -169,27 +169,27 @@ menu_create_flow() {
     log_info "Create SSH Script"
     printf '\n'
 
-    if ! read -r -p "脚本名称: " name; then
+    if ! read -r -p "Script name: " name; then
         return 1
     fi
     is_valid_name "$name" || {
-        log_error "非法脚本名: ${name}（仅允许字母数字开头，可含 . _ -）"
+        log_error "Invalid script name: ${name} (must start with a letter or digit; only letters, digits, . _ - allowed)"
         return 1
     }
 
-    if ! read -r -p "用户名: " user; then
+    if ! read -r -p "User: " user; then
         return 1
     fi
     is_valid_user "$user" || {
-        log_error "非法用户名: ${user}（仅允许字母数字 . _ -）"
+        log_error "Invalid user name: ${user} (only letters, digits, . _ - allowed)"
         return 1
     }
 
-    if ! read -r -p "服务器地址: " server; then
+    if ! read -r -p "Host: " server; then
         return 1
     fi
     is_valid_host "$server" || {
-        log_error "非法服务器地址: ${server}（仅支持主机名或 IPv4，不能以 - 开头）"
+        log_error "Invalid host: ${server} (hostname or IPv4 only, must not start with -)"
         return 1
     }
 

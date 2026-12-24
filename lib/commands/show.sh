@@ -6,13 +6,14 @@ set -euo pipefail
 
 show_show_help() {
     cat << 'EOF'
-用法: hop show <序号|名称> [--reveal]
+Usage: hop show <index|name> [--reveal]
 
-显示 SSH 连接脚本内容。旧版脚本内嵌的 send 字面量（明文密码）默认脱敏。
+Show an SSH connection script. Literal send arguments (inline passwords)
+from legacy scripts are masked by default.
 
-选项:
-  --reveal         显示原始内容，不脱敏
-  -h, --help       显示帮助信息
+Options:
+  --reveal         Show raw content without masking
+  -h, --help       Show this help
 EOF
 }
 
@@ -36,13 +37,13 @@ show_script() {
         return 0
     fi
     if [ $# -lt 1 ] || [ $# -gt 2 ]; then
-        die "用法: hop show <序号|名称> [--reveal]"
+        die "Usage: hop show <index|name> [--reveal]"
     fi
 
     local input=$1
     local reveal=0
     if [ $# -eq 2 ]; then
-        [ "$2" = "--reveal" ] || die "未知选项: $2（仅支持 --reveal）"
+        [ "$2" = "--reveal" ] || die "Unknown option: $2 (only --reveal is supported)"
         reveal=1
     fi
 
@@ -56,15 +57,15 @@ show_script() {
 
     if [ "$reveal" -eq 1 ]; then
         if ! cat -- "$script_file"; then
-            die "读取脚本失败: ${script_file}"
+            die "Failed to read script: ${script_file}"
         fi
         echo ""
-        log_warning "注意: 旧版脚本内嵌明文密码，--reveal 会原样显示"
+        log_warning "Warning: legacy scripts embed a plaintext password; --reveal prints it as-is"
     else
         if ! mask_script "$script_file"; then
-            die "读取脚本失败: ${script_file}"
+            die "Failed to read script: ${script_file}"
         fi
         echo ""
-        echo -e "  ${GRAY}${ICON_LIST} send 引号内的字面量已脱敏，加 --reveal 查看原始内容${NC}"
+        echo -e "  ${GRAY}${ICON_LIST} Literal send arguments are masked; add --reveal to see the raw file${NC}"
     fi
 }

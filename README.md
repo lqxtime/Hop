@@ -1,37 +1,37 @@
 # hop
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
-[![Platform: macOS](https://img.shields.io/badge/platform-macOS-lightgrey.svg)](#环境要求)
+[![Platform: macOS](https://img.shields.io/badge/platform-macOS-lightgrey.svg)](#requirements)
 
 ```
  _
 | |__   ___  _ __
 | '_ \ / _ \| '_ \
 | | | | (_) | |_) |
-|_| |_|\___/| .__/  新一代 AI SSH 管理器
+|_| |_|\___/| .__/  Smarter SSH, one hop away.
             |_|
 ```
 
-hop 的定位是**新一代 AI SSH 管理器**。它管理 `~/.ssh/scripts/ssh-<名称>` 这类 expect 连接脚本，登录密码保存在 macOS 系统钥匙串里，脚本文件本身不落明文，连接时由系统钥匙串取出密码自动填写。
+**hop** is an AI-native SSH manager for macOS. Connection profiles stay as plain `~/.ssh/scripts/ssh-<name>` expect scripts, passwords live in the macOS Keychain instead of inside the files, and a mole-style interactive menu keeps everyday connections one keystroke away.
 
-AI 能力是 hop 的下一步方向（见[路线](#路线)）：在现有连接管理之上，用 AI 帮你创建连接、诊断连接问题、理解会话与密钥风险。当前版本先把脚本管理、钥匙串安全和终端体验做扎实。
+AI is where hop is heading: creating connections from natural language, explaining failed logins, and surfacing stale or risky credentials. This release focuses on the foundation — script management, Keychain security, and a fast terminal workflow.
 
-## 特性
+## Features
 
-- 一键创建自动填密码的 SSH 连接脚本，密码由系统钥匙串交互输入
-- 脚本内只保存服务名 `hop:<名称>`，密码不进脚本、不进命令历史
-- 完整的管理命令：列表、查看（默认脱敏）、编辑、删除、备份、恢复
-- 兼容旧版内嵌明文密码的 `ssh-*` 脚本：可查看（默认脱敏）、编辑、删除清理
-- 支持 bash / zsh / fish 命令补全
-- 终端配色遵循 `NO_COLOR`、`TERM=dumb` 和「输出不是终端」三条规则
-- 仅依赖 macOS 自带的 bash 3.2 与 `expect`
+- Create a password-filling SSH connection script in one command; the password is entered through the macOS Keychain
+- Scripts only reference the Keychain service `hop:<name>`; passwords never appear in files or shell history
+- Full lifecycle: list, show (masked by default), edit, delete, backup, restore
+- Works with legacy inline-password `ssh-*` scripts: masked display, editing, and cleanup on delete
+- Shell completion for bash, zsh, and fish
+- Respects `NO_COLOR`, `TERM=dumb`, and non-terminal output
+- Requires only macOS's built-in bash 3.2 and `expect`
 
-## 环境要求
+## Requirements
 
 - macOS
-- `expect`（`brew install expect`）
+- `expect` (`brew install expect`)
 
-## 安装
+## Install
 
 ```bash
 git clone https://github.com/lqxtime/hop.git ~/Desktop/Program/hop
@@ -39,12 +39,12 @@ cd ~/Desktop/Program/hop
 ./install.sh
 ```
 
-`install.sh` 会把 `hop` 软链接到 `~/.local/bin/hop`；如果该目录不在 `PATH` 里，脚本会提示如何加入 `~/.zshrc`。也可以不安装，直接运行 `./hop`。
+`install.sh` symlinks `hop` into `~/.local/bin/hop`; if that directory is not on your `PATH`, the script prints the line to add to `~/.zshrc`. You can also skip the installer and run `./hop` directly.
 
-### 启用命令补全
+### Shell completion
 
 ```bash
-# zsh（放在 compinit 之后）
+# zsh (after compinit)
 echo 'eval "$(hop completion zsh)"' >> ~/.zshrc
 
 # bash
@@ -54,38 +54,38 @@ echo 'eval "$(hop completion bash)"' >> ~/.bashrc
 hop completion fish > ~/.config/fish/completions/hop.fish
 ```
 
-## 快速开始
+## Quick start
 
-直接在终端运行 `hop`，会进入交互式主菜单：
+Run `hop` with no arguments to open the interactive menu:
 
 ```text
 ██╗  ██╗ ██████╗ ██████╗
 ██║  ██║██╔═══██╗██╔══██╗
 ███████║██║   ██║██████╔╝  github.com/lqxtime/hop
-██╔══██║██║   ██║██╔═══╝   新一代 AI SSH 管理器
+██╔══██║██║   ██║██╔═══╝   Smarter SSH, one hop away.
 ██║  ██║╚██████╔╝██║
 ╚═╝  ╚═╝ ╚═════╝ ╚═╝
 
-➤ 1. Create      创建 SSH 连接脚本
-  2. List        列出所有脚本
-  3. Show        查看脚本内容
-  4. Edit        编辑脚本
-  5. Delete      删除脚本及钥匙串凭据
+➤ 1. Create      Create a new connection script
+  2. List        List all scripts
+  3. Show        Show script content
+  4. Edit        Edit a script
+  5. Delete      Delete a script and its Keychain item
 
 ↑↓  |  Enter  |  M More  |  V Version  |  Q Quit
 ```
 
-`↑↓` / `j` / `k` 移动，`Enter` 确认，数字键直接执行对应项，`M` 查看完整帮助，`V` 查看版本，`Q` 退出。Show / Edit / Delete 会先进入脚本选择列表；非终端环境（管道、脚本）下无参数运行会直接打印帮助。
+`↑↓` / `j` / `k` move the cursor, `Enter` runs the item, number keys jump straight to an item, `M` shows full help, `V` shows the version, and `Q` quits. Show / Edit / Delete open a script picker first. On non-terminal runs (pipes, scripts), `hop` prints help instead of the menu.
 
-也可以直接用子命令：
+Or use subcommands directly:
 
 ```bash
-hop create myserver user 192.168.1.100   # 创建脚本，按提示输入密码
-hop list                                 # 列出所有脚本
-~/.ssh/scripts/ssh-myserver              # 直接连接
+hop create myserver user 192.168.1.100   # create a script; password prompts via Keychain
+hop list                                 # list all scripts
+~/.ssh/scripts/ssh-myserver              # connect
 ```
 
-把 `~/.ssh/scripts` 加入 `PATH` 后，也可以直接敲 `ssh-myserver`。
+Add `~/.ssh/scripts` to `PATH` to run `ssh-myserver` directly.
 
 ```text
 $ hop list
@@ -95,78 +95,78 @@ SSH Scripts (2)
   ➤ 1. ssh-A100
   ➤ 2. ssh-x60
 
-  • 共 2 个脚本
+  • Total: 2 script(s)
 ```
 
-## 命令
+## Commands
 
-| 命令 | 说明 |
+| Command | Description |
 | --- | --- |
-| `create <名称> <用户名> <地址>` | 创建连接脚本，密码由系统钥匙串交互输入 |
-| `list` / `ls` | 列出所有脚本 |
-| `show` / `cat` `<序号\|名称> [--reveal]` | 显示脚本内容，默认脱敏 |
-| `edit` / `vi` / `nano` `<序号\|名称>` | 用 `$EDITOR`（默认 nano）编辑脚本 |
-| `delete` / `rm` / `del` `<序号\|名称>` | 删除脚本及钥匙串凭据 |
-| `backup` / `bak` | 备份所有脚本到 `~/.ssh/scripts_backup_<时间戳>` |
-| `restore <备份目录>` | 从备份恢复（仅接受 `~/.ssh/scripts_backup_*`） |
-| `completion <bash\|zsh\|fish>` | 输出对应 shell 的补全脚本 |
-| `help [命令]` | 显示帮助 |
-| `version` | 显示版本 |
+| `create <name> <user> <host>` | Create a connection script; password is prompted and saved via Keychain |
+| `list` / `ls` | List all scripts |
+| `show` / `cat` `<index\|name> [--reveal]` | Show script content, masked by default |
+| `edit` / `vi` / `nano` `<index\|name>` | Edit a script in `$EDITOR` (default: nano) |
+| `delete` / `rm` / `del` `<index\|name>` | Delete a script and its Keychain item |
+| `backup` / `bak` | Back up all scripts to `~/.ssh/scripts_backup_<timestamp>` |
+| `restore <backup-dir>` | Restore from a backup (only `~/.ssh/scripts_backup_*` accepted) |
+| `completion <bash\|zsh\|fish>` | Print the completion script for a shell |
+| `help [command]` | Show help |
+| `version` | Show version |
 
-`list` 输出的序号可以直接传给 `show` / `edit` / `delete`，例如 `hop delete 1`。每个子命令都支持 `-h` / `--help`。
+Indexes from `list` work with `show` / `edit` / `delete`, for example `hop delete 1`. Every subcommand supports `-h` / `--help`.
 
-## 钥匙串条目
+## Keychain item
 
-- 服务名：`hop:<名称>`
-- 账户：当前登录用户（`$USER`）
-- 查看：在「钥匙串访问」里搜索 `hop:`
-- 手动删除：`security delete-generic-password -a "$USER" -s "hop:<名称>"`
+- Service: `hop:<name>`
+- Account: current login user (`$USER`)
+- Browse: search `hop:` in Keychain Access
+- Remove manually: `security delete-generic-password -a "$USER" -s "hop:<name>"`
 
-`hop delete` 会一并清理对应条目；查找返回「条目不存在」时视为旧版脚本，不报错。
+`hop delete` removes the matching item too. If the lookup reports "item not found", the script is treated as a legacy inline-password script and no error is raised.
 
-## 环境变量
+## Environment variables
 
-| 变量 | 默认值 | 说明 |
+| Variable | Default | Description |
 | --- | --- | --- |
-| `HOP_SCRIPTS_DIR` | `~/.ssh/scripts` | 连接脚本所在目录 |
-| `HOP_SSH_DIR` | `~/.ssh` | 备份目录所在目录 |
-| `HOP_EXPECT_BIN` | `/usr/bin/expect` | expect 可执行文件路径 |
-| `NO_COLOR` | 未设置 | 非空时关闭彩色输出 |
+| `HOP_SCRIPTS_DIR` | `~/.ssh/scripts` | Directory holding connection scripts |
+| `HOP_SSH_DIR` | `~/.ssh` | Directory holding backup folders |
+| `HOP_EXPECT_BIN` | `/usr/bin/expect` | Path to the expect binary |
+| `NO_COLOR` | unset | Disable colored output when non-empty |
 
-## 目录结构
+## Layout
 
 ```
 hop/
-├── hop                     # 入口，只做路径解析和命令分发
-├── install.sh              # 安装（软链接到 ~/.local/bin）
+├── hop                     # Entry point: path resolution and command routing
+├── install.sh              # Install (symlink into ~/.local/bin)
 ├── lib/
 │   ├── core/
-│   │   ├── base.sh         # 常量、配色、图标、校验与脚本发现
-│   │   ├── common.sh       # 统一加载入口
+│   │   ├── base.sh         # Constants, palette, icons, validation, script discovery
+│   │   ├── common.sh       # Single loading entry
 │   │   ├── log.sh          # log_* / die
-│   │   └── ui.sh           # banner、帮助、版本
+│   │   └── ui.sh           # banner, help, version
 │   └── commands/           # create / list / show / edit / delete / backup / restore / completion / menu
 └── tests/
-    └── smoke.sh            # 沙箱冒烟测试
+    └── smoke.sh            # Sandbox smoke tests
 ```
 
-## 测试
+## Tests
 
 ```bash
 bash tests/smoke.sh
 ```
 
-测试在临时目录里运行，通过 `HOP_SCRIPTS_DIR` / `HOP_SSH_DIR` 指向沙箱，不会读写真实的连接脚本和钥匙串。
+Tests run in a temporary directory with `HOP_SCRIPTS_DIR` / `HOP_SSH_DIR` pointed at a sandbox, so they never touch real connection scripts or the Keychain.
 
-## 路线
+## Roadmap
 
-hop 是新一代 AI SSH 管理器，当前先把连接脚本管理和钥匙串安全做扎实，接下来围绕 AI 展开：
+hop is building toward an AI-native SSH workflow on top of a solid connection manager:
 
-- 自然语言创建连接：说清楚服务器、用户和用途，生成并校验连接脚本
-- 连接失败诊断：对超时、认证失败、主机密钥变化给出原因和修复步骤
-- 会话与密钥洞察：找出过期连接、明文密码脚本、可迁移到钥匙串的条目
-- 运维助手：批量检查服务器状态并给出可执行建议
+- Natural-language connections: describe the server, user, and purpose; hop drafts and validates the script
+- Failure diagnosis: explain timeouts, auth failures, and host-key changes with concrete fixes
+- Credential insights: spot stale connections, inline-password scripts, and items ready to move into the Keychain
+- Ops copilot: check fleet health in batches and suggest actionable next steps
 
-## 许可
+## License
 
-MIT，见 [LICENSE](LICENSE)。
+MIT — see [LICENSE](LICENSE).

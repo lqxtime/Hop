@@ -63,8 +63,8 @@ main() {
             ;;
         *)
             # Errors belong on stderr so piping stdout keeps the diagnostic visible.
-            echo "未知命令: ${command}" >&2
-            echo "使用 'hop --help' 查看用法。" >&2
+            echo "Unknown command: ${command}" >&2
+            echo "Run 'hop --help' for usage." >&2
             exit 1
             ;;
     esac

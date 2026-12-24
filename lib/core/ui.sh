@@ -23,27 +23,27 @@ EOF
 
 show_help() {
     show_brand_banner
-    echo "用法: hop <命令> [参数]"
+    echo "Usage: hop <command> [options]"
     echo ""
-    echo "管理 ~/.ssh/scripts/ssh-<名称> 连接脚本，密码保存在 macOS 系统钥匙串。"
+    echo "Manage ~/.ssh/scripts/ssh-<name> connection scripts. Passwords are stored in the macOS Keychain."
     echo ""
-    echo "命令:"
-    echo "  （无参数）                      启动交互式菜单"
-    echo "  create <名称> <用户名> <地址>   创建连接脚本（密码由系统钥匙串交互输入）"
-    echo "  list                            列出所有脚本（别名 ls）"
-    echo "  show <序号|名称> [--reveal]     显示脚本内容，默认脱敏（别名 cat）"
-    echo "  edit <序号|名称>                编辑脚本（使用 \$EDITOR，默认 nano）"
-    echo "  delete <序号|名称>              删除脚本及钥匙串凭据（别名 rm / del）"
-    echo "  backup                          备份所有脚本（别名 bak）"
-    echo "  restore <备份目录>              从备份恢复"
-    echo "  completion <bash|zsh|fish>      输出 shell 补全脚本"
-    echo "  help [命令]                     显示帮助信息"
+    echo "Commands:"
+    echo "  (no arguments)                  Open the interactive menu"
+    echo "  create <name> <user> <host>     Create a connection script (password prompts via Keychain)"
+    echo "  list                            List all scripts (alias: ls)"
+    echo "  show <index|name> [--reveal]    Show script content, masked by default (alias: cat)"
+    echo "  edit <index|name>               Edit a script in \$EDITOR (default: nano)"
+    echo "  delete <index|name>             Delete a script and its Keychain item (aliases: rm, del)"
+    echo "  backup                          Back up all scripts (alias: bak)"
+    echo "  restore <backup-dir>            Restore scripts from a backup"
+    echo "  completion <bash|zsh|fish>      Print shell completion script"
+    echo "  help [command]                  Show help"
     echo ""
-    echo "选项:"
-    echo "  -h, --help                      显示帮助信息"
-    echo "  -V, --version                   显示版本信息"
+    echo "Options:"
+    echo "  -h, --help                      Show help"
+    echo "  -V, --version                   Show version"
     echo ""
-    echo "示例:"
+    echo "Examples:"
     echo "  hop create myserver user 192.168.1.100"
     echo "  hop list"
     echo "  hop show myserver"
@@ -69,7 +69,7 @@ show_command_help() {
         completion) show_completion_help ;;
         help | -h | --help) show_help ;;
         version | -V | --version) show_version ;;
-        *) die "未知命令: ${command}（使用 'hop --help' 查看用法）" ;;
+        *) die "Unknown command: ${command} (run 'hop --help' for usage)" ;;
     esac
 }
 
@@ -86,8 +86,8 @@ show_version() {
     echo ""
     echo "hop version ${HOP_VERSION}"
     echo "macOS: ${os_ver:-Unknown}"
-    echo "架构: ${arch}"
-    echo "脚本目录: ${SCRIPTS_DIR}"
-    echo "脚本数量: ${#SCRIPT_NAMES[@]}"
+    echo "Architecture: ${arch}"
+    echo "Scripts dir: ${SCRIPTS_DIR}"
+    echo "Scripts: ${#SCRIPT_NAMES[@]}"
     echo ""
 }

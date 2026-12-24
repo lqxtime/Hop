@@ -16,7 +16,7 @@ readonly HOP_BASE_LOADED=1
 # ============================================================================
 
 readonly HOP_VERSION="1.0.0"
-readonly HOP_TAGLINE="新一代 AI SSH 管理器"
+readonly HOP_TAGLINE="Smarter SSH, one hop away."
 
 SCRIPTS_DIR="${HOP_SCRIPTS_DIR:-$HOME/.ssh/scripts}"
 SSH_DIR="${HOP_SSH_DIR:-$HOME/.ssh}"
@@ -156,12 +156,12 @@ resolve_script() {
             return 0
         fi
         if [ "${#SCRIPT_NAMES[@]}" -eq 0 ]; then
-            die "无效的序号: ${input}（当前没有任何脚本）"
+            die "Invalid index: ${input} (no scripts found)"
         fi
-        die "无效的序号: ${input}（可用范围 1-${#SCRIPT_NAMES[@]}）"
+        die "Invalid index: ${input} (valid range: 1-${#SCRIPT_NAMES[@]})"
     fi
 
-    die "脚本不存在: ssh-${input}"
+    die "Script not found: ssh-${input}"
 }
 
 # Ensure the script directory exists with mode 700.
@@ -170,10 +170,10 @@ ensure_scripts_dir() {
         return 0
     fi
     if ! mkdir -p -- "$SCRIPTS_DIR"; then
-        die "无法创建脚本目录: ${SCRIPTS_DIR}"
+        die "Failed to create scripts directory: ${SCRIPTS_DIR}"
     fi
     # BSD chmod on macOS does not accept '--', so pass the path directly.
     if ! chmod 700 "$SCRIPTS_DIR"; then
-        die "无法设置脚本目录权限 700: ${SCRIPTS_DIR}"
+        die "Failed to set directory permissions 700: ${SCRIPTS_DIR}"
     fi
 }

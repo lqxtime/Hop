@@ -6,12 +6,12 @@ set -euo pipefail
 
 show_edit_help() {
     cat << 'EOF'
-用法: hop edit <序号|名称>
+Usage: hop edit <index|name>
 
-使用 $EDITOR（默认 nano）编辑 SSH 连接脚本。
+Edit an SSH connection script in $EDITOR (default: nano).
 
-选项:
-  -h, --help       显示帮助信息
+Options:
+  -h, --help       Show this help
 EOF
 }
 
@@ -21,7 +21,7 @@ edit_script() {
         return 0
     fi
     if [ $# -ne 1 ]; then
-        die "用法: hop edit <序号|名称>"
+        die "Usage: hop edit <index|name>"
     fi
 
     resolve_script "$1"
@@ -33,14 +33,14 @@ edit_script() {
     # shellcheck disable=SC2206
     local editor_cmd=($editor_str)
     if [ "${#editor_cmd[@]}" -eq 0 ] || ! command -v "${editor_cmd[0]}" > /dev/null 2>&1; then
-        die "找不到编辑器: ${editor_str}（可通过 EDITOR 环境变量指定）"
+        die "Editor not found: ${editor_str} (set it via the EDITOR environment variable)"
     fi
 
-    log_warning "正在编辑: ssh-${name}（编辑器: ${editor_cmd[*]}）"
+    log_warning "Editing ssh-${name} (editor: ${editor_cmd[*]})"
     local rc=0
     "${editor_cmd[@]}" "$script_file" || rc=$?
     if [ "$rc" -ne 0 ]; then
-        die "编辑器退出异常（返回码 ${rc}），请检查 ssh-${name} 是否被修改"
+        die "Editor exited with status ${rc}; check whether ssh-${name} was modified"
     fi
-    log_success "编辑完成: ${script_file}"
+    log_success "Edited: ${script_file}"
 }
