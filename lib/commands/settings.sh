@@ -6,7 +6,7 @@ set -euo pipefail
 
 show_settings_help() {
     cat << 'EOF'
-Usage: hop settings [set <key> <value> | reset]
+Usage: hop settings [show | set <key> <value> | reset]
 
 Show or update persistent hop settings. The settings file lives at
 ~/.config/hop/config and can be relocated with HOP_CONFIG_FILE. Environment

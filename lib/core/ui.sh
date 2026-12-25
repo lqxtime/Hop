@@ -39,14 +39,14 @@ show_help() {
 
     visual_section_heading "$VISUAL_DOT" "Monitoring"
     printf '  %-51s  %s\n' "status [--json] [name|index]" "Show server health dashboard"
-    printf '  %-51s  %s\n' "monitor [--interval N] [name]" "Open the live server monitor"
+    printf '  %-51s  %s\n' "monitor [--interval N] [name|index]" "Open the live server monitor"
     printf '  %-51s  %s\n' "doctor" "Check environment, keyring, settings"
     printf '\n'
 
     visual_section_heading "$VISUAL_DOT" "Workspace"
     printf '  %-51s  %s\n' "(no arguments)" "Open the interactive menu"
     printf '  %s\n' "(Link / Add / Monitor / Edit / Settings)"
-    printf '  %-51s  %s\n' "settings [set <key> <value>|reset]" "Show or update persistent settings"
+    printf '  %-51s  %s\n' "settings [show|set <key> <value>|reset]" "Show or update persistent settings"
     printf '  %-51s  %s\n' "ai <create|plan|diagnose|status|key>" "Draft connections or diagnose a host"
     printf '  %-51s  %s\n' "backup" "Back up all scripts (alias: bak)"
     printf '  %-51s  %s\n' "restore <backup-dir>" "Restore scripts from a backup"

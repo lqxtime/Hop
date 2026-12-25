@@ -1,4 +1,4 @@
-  ▲ alpha  → 192.0.2.10                ████████░░░░  80/100  disk 80% · gpu 84%
+<div align="center">
 
 # 🦘 hop
 
@@ -71,8 +71,8 @@ Once you configure an OpenAI-compatible or Anthropic endpoint, AI is available w
 ## 📦 Install
 
 ```bash
-git clone https://github.com/lqxtime/hop.git ~/Desktop/Program/hop
-cd ~/Desktop/Program/hop
+git clone https://github.com/lqxtime/hop.git ~/hop
+cd ~/hop
 ./install.sh
 ```
 
@@ -340,7 +340,7 @@ hop doctor
 | `status [--json] [name\|index]` | Show one-shot visualized server health and details |
 | `monitor [--interval N] [name\|index]` | Open the live server monitor dashboard |
 | `doctor` | Check environment, keyring, scripts, settings, and state |
-| `settings [set <key> <value>\|reset]` | Show or update persistent settings |
+| `settings [show \| set <key> <value> \| reset]` | Show or update persistent settings |
 | `ai <create\|plan\|diagnose\|status\|key>` | Draft connections, diagnose a host's probe snapshot, and manage the AI key/config |
 | `backup` / `bak` | Back up all scripts to `~/.ssh/scripts_backup_<timestamp>` |
 | `restore <backup-dir>` | Restore from a backup (only `~/.ssh/scripts_backup_*` accepted) |

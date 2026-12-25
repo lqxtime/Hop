@@ -21,6 +21,7 @@ jobs:
       - name: Syntax check
         run: |
           bash -n hop install.sh tests/smoke.sh lib/core/*.sh lib/commands/*.sh
+          python3 -c 'import ast; ast.parse(open("lib/core/ai_request.py").read())'
 
       - name: Smoke tests
         run: bash tests/smoke.sh

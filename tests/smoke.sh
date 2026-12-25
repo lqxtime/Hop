@@ -145,6 +145,8 @@ check_status "completion rejects unknown shell" 1 "$rc"
 out=$("$HOP" --help)
 check_contains "help lists completion command" "$out" "completion <bash|zsh|fish>"
 check_contains "help lists five-item menu" "$out" "(Link / Add / Monitor / Edit / Settings)"
+check_contains "help lists monitor index" "$out" "monitor [--interval N] [name|index]"
+check_contains "help lists settings show" "$out" "settings [show|set <key> <value>|reset]"
 
 out=$("$HOP" --version)
 check_contains "version reports platform" "$out" "Platform:"
@@ -235,6 +237,9 @@ check_status "ai plan rejects missing configuration" 1 "$rc"
 check_contains "ai plan explains missing provider" "$out" "provider is not configured"
 out=$("$HOP" completion bash)
 check_contains "completion includes ai" "$out" "settings ai backup"
+check_contains "completion includes settings actions" "$out" "show set reset"
+check_contains "completion includes AI settings keys" "$out" "ai_provider ai_endpoint ai_model"
+check_contains "completion includes AI key actions" "$out" "set clear status"
 
 if [ "$(uname -s)" = "Linux" ]; then
     rc=0

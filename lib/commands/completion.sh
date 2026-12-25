@@ -36,7 +36,7 @@ _hop_completion() {
             if [ "$COMP_CWORD" -eq 2 ]; then
                 COMPREPLY=($(compgen -W "show set reset" -- "$cur"))
             elif [ "$COMP_CWORD" -eq 3 ] && [ "${COMP_WORDS[2]}" = "set" ]; then
-                COMPREPLY=($(compgen -W "status_parallel probe_timeout monitor_interval warn_pct crit_pct" -- "$cur"))
+                COMPREPLY=($(compgen -W "status_parallel probe_timeout monitor_interval warn_pct crit_pct ai_provider ai_endpoint ai_model" -- "$cur"))
             fi
             ;;
         ai)
@@ -116,13 +116,19 @@ _hop() {
             _hop_script_names
             ;;
         settings)
-            _values 'action' show set reset
+            if (( CURRENT == 3 )); then
+                _values 'action' show set reset
+            elif (( CURRENT == 4 )) && [[ "${words[3]}" == "set" ]]; then
+                _values 'key' status_parallel probe_timeout monitor_interval warn_pct crit_pct ai_provider ai_endpoint ai_model
+            fi
             ;;
         ai)
-            if (( CURRENT == 4 )) && [[ "${words[3]}" == "diagnose" ]]; then
-                _hop_script_names
-            else
+            if (( CURRENT == 3 )); then
                 _values 'action' create plan diagnose status key
+            elif (( CURRENT == 4 )) && [[ "${words[3]}" == "diagnose" ]]; then
+                _hop_script_names
+            elif (( CURRENT == 4 )) && [[ "${words[3]}" == "key" ]]; then
+                _values 'action' set clear status
             fi
             ;;
         restore)
@@ -171,8 +177,10 @@ function __hop_backup_dirs
 end
 
 complete -c hop -f -n "__fish_seen_subcommand_from edit vi nano delete rm del comment note status monitor" -a "(__hop_script_names)"
-complete -c hop -f -n "__fish_seen_subcommand_from settings" -a "show set reset"
-complete -c hop -f -n "__fish_seen_subcommand_from ai" -a "create plan diagnose status key"
+complete -c hop -f -n "__fish_seen_subcommand_from settings; and test (count (commandline -opc)) -eq 2" -a "show set reset"
+complete -c hop -f -n "__fish_seen_subcommand_from settings; and test (count (commandline -opc)) -eq 3; and test (commandline -opc)[3] = set" -a "status_parallel probe_timeout monitor_interval warn_pct crit_pct ai_provider ai_endpoint ai_model"
+complete -c hop -f -n "__fish_seen_subcommand_from ai; and test (count (commandline -opc)) -eq 2" -a "create plan diagnose status key"
+complete -c hop -f -n "__fish_seen_subcommand_from ai; and test (count (commandline -opc)) -eq 3; and test (commandline -opc)[3] = key" -a "set clear status"
 complete -c hop -f -n "__fish_seen_subcommand_from restore" -a "(__hop_backup_dirs)"
 complete -c hop -f -n "__fish_seen_subcommand_from completion" -a "bash zsh fish"
 EOF
