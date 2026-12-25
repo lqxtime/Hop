@@ -246,15 +246,11 @@ menu_add_flow() {
     local rc=0
     form_run || rc=$?
     if [ "$rc" -eq 0 ]; then
-        local name host port user password comment
-        name=$(form_value name)
-        host=$(form_value host)
-        port=$(form_value port)
-        user=$(form_value user)
+        local password
         password=$(form_value password)
-        comment=$(form_value comment)
+        form_profile_from_fields
         form_clear_secrets
-        if ! create_script_with_password "$name" "$user" "$host" "$port" "$comment" "$password"; then
+        if ! create_profile_from_form "$password"; then
             log_error "$CREATE_ERROR"
             return 1
         fi
@@ -273,14 +269,11 @@ menu_edit_flow() {
     local rc=0
     form_run || rc=$?
     if [ "$rc" -eq 0 ]; then
-        local host port user password comment
-        host=$(form_value host)
-        port=$(form_value port)
-        user=$(form_value user)
+        local password
         password=$(form_value password)
-        comment=$(form_value comment)
+        form_profile_from_fields
         form_clear_secrets
-        if ! update_script_from_form "$name" "$user" "$host" "$port" "$comment" "$password"; then
+        if ! update_profile_from_form "$name" "$password"; then
             log_error "$UPDATE_ERROR"
             return 1
         fi

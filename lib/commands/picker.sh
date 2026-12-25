@@ -6,6 +6,10 @@
 set -euo pipefail
 
 PICKER_SELECTED_NAME=""
+PICKER_ACTION="connect"
+PICKER_ACTIONS_ENABLED=0
+PICKER_SORT_MODE=""
+PICKER_STATUS_LEVELS=()
 PICKER_ORDER_NAMES=()
 PICKER_ROW_NAMES=()
 PICKER_ROW_INDEXES=()
@@ -13,8 +17,15 @@ PICKER_HOSTS=()
 PICKER_NOTES=()
 PICKER_SEARCH_TEXTS=()
 PICKER_QUERY=""
+PICKER_INIT_QUERY=""
 PICKER_SEARCH_ACTIVE=0
 PICKER_NAME_WIDTH=0
+PICKER_OVERLAY_ACTIVE=0
+PICKER_OVERLAY_SELECTED=1
+PICKER_OVERLAY_NAME=""
+PICKER_OVERLAY_LABELS=()
+PICKER_OVERLAY_DESCS=()
+PICKER_OVERLAY_ACTIONS=()
 
 # Print the 1-based original script index for a name, or return 1.
 _picker_original_index() {
@@ -46,15 +57,91 @@ _picker_prepare_data() {
     PICKER_HOSTS=()
     PICKER_NOTES=()
     PICKER_SEARCH_TEXTS=()
+    PICKER_STATUS_LEVELS=()
     for i in "${!SCRIPT_NAMES[@]}"; do
         name=${SCRIPT_NAMES[$i]}
         file="${SCRIPTS_DIR}/ssh-${name}"
+        PICKER_SEARCH_TEXTS[$i]=$(script_search_text "$file" "$name")
         load_script_metadata "$file"
         PICKER_HOSTS[$i]="$SCRIPT_HOST"
         PICKER_NOTES[$i]="$SCRIPT_NOTE"
-        PICKER_SEARCH_TEXTS[$i]=$(printf '%s %s %s' "$name" "$SCRIPT_HOST" "$SCRIPT_NOTE" |
-            tr '[:upper:]' '[:lower:]')
+        if status_cache_read "$name"; then
+            PICKER_STATUS_LEVELS[$i]=$STATUS_CACHE_LEVEL
+        else
+            PICKER_STATUS_LEVELS[$i]=""
+        fi
     done
+}
+
+_picker_status_rank() {
+    case "$1" in
+        critical) printf '0' ;;
+        offline) printf '1' ;;
+        warning) printf '2' ;;
+        ok) printf '3' ;;
+        *) printf '4' ;;
+    esac
+}
+
+# Sort matching rows in place according to PICKER_SORT_MODE. Bash 3.2 has no
+# portable sort-by-key on parallel arrays, so use insertion sort over rows.
+_picker_sort_rows() {
+    local mode=$1 i j count tmp_name tmp_orig a_key b_key swap
+    count=${#PICKER_ROW_NAMES[@]}
+    [ "$count" -gt 1 ] || return 0
+    [ -n "$mode" ] || return 0
+    i=1
+    while [ "$i" -lt "$count" ]; do
+        tmp_name=${PICKER_ROW_NAMES[$i]}
+        tmp_orig=${PICKER_ROW_INDEXES[$i]}
+        j=$((i - 1))
+        while [ "$j" -ge 0 ]; do
+            case "$mode" in
+                recent)
+                    a_key=$(_picker_recent_rank "$tmp_name")
+                    b_key=$(_picker_recent_rank "${PICKER_ROW_NAMES[$j]}")
+                    if [ "$a_key" -lt "$b_key" ]; then swap=0; else swap=1; fi
+                    ;;
+                status)
+                    a_key=$(_picker_status_rank "${PICKER_STATUS_LEVELS[$((tmp_orig - 1))]}")
+                    b_key=$(_picker_status_rank "${PICKER_STATUS_LEVELS[$(( ${PICKER_ROW_INDEXES[$j]} - 1 ))]}")
+                    if [ "$a_key" -lt "$b_key" ]; then swap=0
+                    elif [ "$a_key" -gt "$b_key" ]; then swap=1
+                    elif [[ "$tmp_name" < "${PICKER_ROW_NAMES[$j]}" ]]; then swap=0
+                    else swap=1
+                    fi
+                    ;;
+                name)
+                    if [[ "$tmp_name" < "${PICKER_ROW_NAMES[$j]}" ]]; then swap=0; else swap=1; fi
+                    ;;
+                *)
+                    return 0
+                    ;;
+            esac
+            if [ "$swap" -eq 0 ]; then
+                PICKER_ROW_NAMES[$((j + 1))]=${PICKER_ROW_NAMES[$j]}
+                PICKER_ROW_INDEXES[$((j + 1))]=${PICKER_ROW_INDEXES[$j]}
+                j=$((j - 1))
+            else
+                break
+            fi
+        done
+        PICKER_ROW_NAMES[$((j + 1))]=$tmp_name
+        PICKER_ROW_INDEXES[$((j + 1))]=$tmp_orig
+        i=$((i + 1))
+    done
+}
+
+_picker_recent_rank() {
+    local name=$1 item rank=1
+    for item in ${PREFS_RECENT[@]+"${PREFS_RECENT[@]}"}; do
+        if [ "$item" = "$name" ]; then
+            printf '%s' "$rank"
+            return 0
+        fi
+        rank=$((rank + 1))
+    done
+    printf '%s' "$((PREFS_RECENT_LIMIT + 1))"
 }
 
 # Build visible rows: favorites, then recent connections, then the rest.
@@ -80,20 +167,20 @@ _picker_build_rows() {
 
     query_lower=""
     if [ -n "$PICKER_QUERY" ]; then
-        query_lower=$(printf '%s' "$PICKER_QUERY" | tr '[:upper:]' '[:lower:]')
+        query_lower=$PICKER_QUERY
     fi
     for name in ${PICKER_ORDER_NAMES[@]+"${PICKER_ORDER_NAMES[@]}"}; do
         orig=$(_picker_original_index "$name") || continue
         i=$((orig - 1))
         if [ -n "$query_lower" ]; then
-            case "${PICKER_SEARCH_TEXTS[$i]}" in
-                *"$query_lower"*) ;;
-                *) continue ;;
-            esac
+            if ! script_matches_filter "${SCRIPTS_DIR}/ssh-${name}" "$name" "$query_lower"; then
+                continue
+            fi
         fi
         PICKER_ROW_NAMES+=("$name")
         PICKER_ROW_INDEXES+=("$orig")
     done
+    _picker_sort_rows "$PICKER_SORT_MODE"
 }
 
 # Print the 1-based visible row for name, or return 1.
@@ -120,13 +207,141 @@ _picker_row_for_original_index() {
     return 1
 }
 
+# Open the grouped action palette for one server. Actions cover every
+# per-server workflow; direct hotkeys in the picker remain available.
+_picker_open_actions_overlay() {
+    local name=$1
+    PICKER_OVERLAY_ACTIVE=1
+    PICKER_OVERLAY_SELECTED=1
+    PICKER_OVERLAY_NAME=$name
+    PICKER_OVERLAY_LABELS=(
+        "Connect" "Run command" "Open SFTP" "Copy ssh command"
+        "Test connection" "View logs" "Key check"
+        "Edit profile" "Clone profile" "Port forwards" "Key deploy"
+        "Tunnel controls"
+    )
+    PICKER_OVERLAY_DESCS=(
+        "Open an interactive SSH session"
+        "Execute a shell command on this server"
+        "Browse and transfer remote files"
+        "Copy the generated ssh command"
+        "Run a non-interactive connectivity check"
+        "View session logs recorded for this server"
+        "Verify public-key login"
+        "Change SSH settings and notes"
+        "Duplicate this profile and its credential"
+        "Show saved local, remote, and dynamic forwards"
+        "Install a public key into authorized_keys"
+        "Start, stop, restart, or inspect background tunnels"
+    )
+    PICKER_OVERLAY_ACTIONS=(
+        connect run sftp copy
+        test logs key-check
+        edit clone forward key-deploy
+        tunnel
+    )
+}
+
+_picker_render_overlay() {
+    local term_width term_height budget count label_width available max_visible
+    local start_row end_row pos idx label desc selected label_display desc_display
+    local marker label_color desc_color footer footer_full footer_compact
+    term_width=$(visual_term_width)
+    term_height=$(visual_term_height)
+    budget=$((term_width - 1))
+    if [ "$budget" -lt 1 ]; then
+        budget=1
+    fi
+    count=${#PICKER_OVERLAY_LABELS[@]}
+    selected=$PICKER_OVERLAY_SELECTED
+    label_width=0
+    for label in ${PICKER_OVERLAY_LABELS[@]+"${PICKER_OVERLAY_LABELS[@]}"}; do
+        if [ "${#label}" -gt "$label_width" ]; then
+            label_width=${#label}
+        fi
+    done
+    if [ "$label_width" -gt 18 ]; then
+        label_width=18
+    fi
+
+    printf '\033[H'
+    visual_screen_title "Actions" "$PICKER_OVERLAY_NAME"
+    printf '%s  %sChoose an action for %s%s\n' "$HOP_CLEAR" "$GRAY" "$PICKER_OVERLAY_NAME" "$NC"
+    printf '%s%s\n' "$HOP_CLEAR" "$(visual_rule)"
+
+    available=$((term_height - 6))
+    if [ "$available" -lt 1 ]; then
+        available=1
+    fi
+    max_visible=$available
+    start_row=1
+    if [ "$count" -gt "$max_visible" ]; then
+        start_row=$((selected - max_visible / 2))
+        if [ "$start_row" -lt 1 ]; then
+            start_row=1
+        fi
+        local max_start=$((count - max_visible + 1))
+        if [ "$start_row" -gt "$max_start" ]; then
+            start_row=$max_start
+        fi
+    fi
+    end_row=$((start_row + max_visible - 1))
+    if [ "$end_row" -gt "$count" ]; then
+        end_row=$count
+    fi
+
+    pos=$start_row
+    while [ "$pos" -le "$end_row" ]; do
+        idx=$((pos - 1))
+        label=${PICKER_OVERLAY_LABELS[$idx]}
+        desc=${PICKER_OVERLAY_DESCS[$idx]}
+        label_display=$(visual_fit_text "$label" "$label_width")
+        desc_display=""
+        if [ $((budget - 4 - label_width - 2)) -gt 0 ]; then
+            desc_display=$(visual_fit_text "$desc" "$((budget - 4 - label_width - 2))")
+        fi
+        if [ "$pos" -eq "$selected" ]; then
+            marker="${CYAN}${VISUAL_CARET}${NC} "
+            label_color="${BOLD}${CYAN}"
+            desc_color=""
+        else
+            marker="  "
+            label_color="${BOLD}"
+            desc_color="$GRAY"
+        fi
+        printf '%s%s%s%-*s%s' "$HOP_CLEAR" "$marker" "$label_color" "$label_width" "$label_display" "$NC"
+        if [ -n "$desc_display" ]; then
+            printf '  %s%s%s' "$desc_color" "$desc_display" "$NC"
+        fi
+        printf '\n'
+        pos=$((pos + 1))
+    done
+
+    printf '%s%s\n' "$HOP_CLEAR" "$(visual_rule)"
+    footer_full="↑↓ Move · Enter Run · Esc Back"
+    footer_compact="↑↓ · Enter · Esc Back"
+    if [ "${#footer_full}" -le "$budget" ]; then
+        footer=$footer_full
+    elif [ "${#footer_compact}" -le "$budget" ]; then
+        footer=$footer_compact
+    else
+        footer=$(visual_fit_text "↑↓ · Enter · Esc" "$budget")
+    fi
+    printf '%s%s%s%s\n' "$HOP_CLEAR" "$GRAY" "$footer" "$NC"
+    printf '\033[J'
+}
+
 _picker_render() {
     local selected=$1 total=$2 action_label=$3 notice=$4 notice_color=$5 screen_title=$6
+    if [ "$PICKER_OVERLAY_ACTIVE" -eq 1 ]; then
+        _picker_render_overlay
+        return 0
+    fi
     local count=${#PICKER_ROW_NAMES[@]}
     local term_width term_height budget heading right_text footer marker star name_color summary
     local pos idx name orig name_width name_display host note host_display note_display number_color
     local num_width=2 query_display query_max notice_display empty_message
-    local footer_full footer_compact row_rule
+    local footer_full footer_compact row_rule status_level status_dot status_color
 
     term_width=$(visual_term_width)
     term_height=$(visual_term_height)
@@ -162,7 +377,7 @@ _picker_render() {
     fi
 
     name_width=$PICKER_NAME_WIDTH
-    local name_cap=16 width_cap=$((budget - 8 - num_width - 12))
+    local name_cap=16 width_cap=$((budget - 10 - num_width - 12))
     if [ "$width_cap" -lt "$name_cap" ]; then
         name_cap=$width_cap
     fi
@@ -172,7 +387,7 @@ _picker_render() {
     if [ "$name_width" -gt "$name_cap" ]; then
         name_width=$name_cap
     fi
-    local summary_max=$((budget - 8 - num_width - name_width))
+    local summary_max=$((budget - 10 - num_width - name_width))
     if [ "$summary_max" -lt 0 ]; then
         summary_max=0
     fi
@@ -250,6 +465,14 @@ _picker_render() {
             else
                 star="  "
             fi
+            status_level=${PICKER_STATUS_LEVELS[$((orig - 1))]:-}
+            case "$status_level" in
+                ok) status_dot="${VISUAL_DOT}"; status_color=$GREEN ;;
+                warning) status_dot="${VISUAL_WARN}"; status_color=$YELLOW ;;
+                critical) status_dot="${VISUAL_CRIT}"; status_color=$RED ;;
+                offline) status_dot="${VISUAL_OFF}"; status_color=$GRAY ;;
+                *) status_dot=" "; status_color="" ;;
+            esac
             if [ "$pos" -eq "$selected" ]; then
                 marker="${CYAN}${VISUAL_CARET}${NC} "
                 name_color="${BOLD}${CYAN}"
@@ -262,7 +485,8 @@ _picker_render() {
             else
                 number_color="$GRAY"
             fi
-            printf '%s%s%s%s%*d. %s%-*s%s' "$HOP_CLEAR" "$marker" "$star" \
+            printf '%s%s%s%s%s%s%s %*d. %s%-*s%s' "$HOP_CLEAR" "$marker" "$star" \
+                "$status_color" "$status_dot" "$NC" \
                 "$number_color" "$num_width" "$orig" \
                 "$name_color" "$name_width" "$name_display" "$NC"
             if [ -n "$host_display" ]; then
@@ -284,9 +508,19 @@ _picker_render() {
     printf '%s%s\n' "$HOP_CLEAR" "$(visual_rule)"
     local footer_tiny
     if [ "$PICKER_SEARCH_ACTIVE" = "1" ] || [ -n "$PICKER_QUERY" ]; then
-        footer_full="↑↓ Move · Enter ${action_label} · Tab Pin · Esc Back"
-        footer_compact="↑↓ · Enter ${action_label} · Tab ★ · Esc Back"
-        footer_tiny="↑↓ · Enter · ★ · Esc Back"
+        if [ "$PICKER_ACTIONS_ENABLED" = "1" ]; then
+            footer_full="↑↓ Move · Enter ${action_label} · Tab Pin · ^K Actions · Esc Back"
+            footer_compact="↑↓ · Enter ${action_label} · ★ · ^K Actions · Esc"
+            footer_tiny="↑↓ · Enter · ★ · ^K · Esc"
+        else
+            footer_full="↑↓ Move · Enter ${action_label} · Tab Pin · Esc Back"
+            footer_compact="↑↓ · Enter ${action_label} · Tab ★ · Esc Back"
+            footer_tiny="↑↓ · Enter · ★ · Esc Back"
+        fi
+    elif [ "$PICKER_ACTIONS_ENABLED" = "1" ]; then
+        footer_full="↑↓ Move · Enter ${action_label} · Tab Pin · / Search · ^K Actions · Esc Back"
+        footer_compact="↑↓ · Enter ${action_label} · ★ · / · ^K Actions · Esc"
+        footer_tiny="↑↓ · Enter · ★ · / · ^K · Esc"
     else
         footer_full="↑↓ Move · Enter ${action_label} · Tab Pin · / Search · Esc Back"
         footer_compact="↑↓ · Enter ${action_label} · Tab ★ · / Search · Esc Back"
@@ -327,9 +561,17 @@ script_picker_run() {
 
     _picker_prepare_data
     PICKER_NAME_WIDTH=$(script_label_width)
-    PICKER_QUERY=""
+    PICKER_QUERY=$PICKER_INIT_QUERY
+    PICKER_INIT_QUERY=""
     PICKER_SEARCH_ACTIVE=0
+    if [ -n "$PICKER_QUERY" ]; then
+        PICKER_SEARCH_ACTIVE=1
+    fi
     PICKER_SELECTED_NAME=""
+    PICKER_ACTION="connect"
+    PICKER_OVERLAY_ACTIVE=0
+    PICKER_OVERLAY_SELECTED=1
+    PICKER_OVERLAY_NAME=""
     _picker_build_rows
 
     local selected=1 result=1 key choice row orig_key
@@ -397,6 +639,40 @@ script_picker_run() {
             continue
         fi
         need_render=1
+        if [ "$PICKER_OVERLAY_ACTIVE" -eq 1 ]; then
+            case "$key" in
+                UP | CHAR:k)
+                    if [ "$PICKER_OVERLAY_SELECTED" -gt 1 ]; then
+                        PICKER_OVERLAY_SELECTED=$((PICKER_OVERLAY_SELECTED - 1))
+                    fi
+                    ;;
+                DOWN | CHAR:j)
+                    if [ "$PICKER_OVERLAY_SELECTED" -lt "${#PICKER_OVERLAY_LABELS[@]}" ]; then
+                        PICKER_OVERLAY_SELECTED=$((PICKER_OVERLAY_SELECTED + 1))
+                    fi
+                    ;;
+                TOP) PICKER_OVERLAY_SELECTED=1 ;;
+                BOTTOM) PICKER_OVERLAY_SELECTED=${#PICKER_OVERLAY_LABELS[@]} ;;
+                ENTER)
+                    if [ "${#PICKER_OVERLAY_ACTIONS[@]}" -gt 0 ] && [ "${#PICKER_ROW_NAMES[@]}" -gt 0 ]; then
+                        PICKER_SELECTED_NAME=${PICKER_ROW_NAMES[$((selected - 1))]}
+                        PICKER_ACTION=${PICKER_OVERLAY_ACTIONS[$((PICKER_OVERLAY_SELECTED - 1))]}
+                        PICKER_OVERLAY_ACTIVE=0
+                        result=0
+                        break
+                    fi
+                    ;;
+                ESC | CTRL_K)
+                    PICKER_OVERLAY_ACTIVE=0
+                    ;;
+                QUIT)
+                    PICKER_OVERLAY_ACTIVE=0
+                    result=1
+                    break
+                    ;;
+            esac
+            continue
+        fi
         case "$key" in
             UP)
                 if [ "$selected" -gt 1 ]; then
@@ -444,6 +720,27 @@ script_picker_run() {
                     _picker_build_rows
                 fi
                 ;;
+            CTRL_K)
+                if [ "$PICKER_ACTIONS_ENABLED" -eq 1 ] && [ "${#PICKER_ROW_NAMES[@]}" -gt 0 ]; then
+                    name=${PICKER_ROW_NAMES[$((selected - 1))]}
+                    _picker_open_actions_overlay "$name"
+                fi
+                ;;
+            CTRL_E | CTRL_T | CTRL_F | CTRL_O | CTRL_L | CTRL_Y)
+                if [ "$PICKER_ACTIONS_ENABLED" -eq 1 ] && [ "${#PICKER_ROW_NAMES[@]}" -gt 0 ]; then
+                    PICKER_SELECTED_NAME=${PICKER_ROW_NAMES[$((selected - 1))]}
+                    case "$key" in
+                        CTRL_E) PICKER_ACTION="edit" ;;
+                        CTRL_T) PICKER_ACTION="test" ;;
+                        CTRL_F) PICKER_ACTION="forward" ;;
+                        CTRL_O) PICKER_ACTION="sftp" ;;
+                        CTRL_L) PICKER_ACTION="logs" ;;
+                        CTRL_Y) PICKER_ACTION="copy" ;;
+                    esac
+                    result=0
+                    break
+                fi
+                ;;
             ESC)
                 result=1
                 break
@@ -451,6 +748,7 @@ script_picker_run() {
             ENTER)
                 if [ "${#PICKER_ROW_NAMES[@]}" -gt 0 ]; then
                     PICKER_SELECTED_NAME=${PICKER_ROW_NAMES[$((selected - 1))]}
+                    PICKER_ACTION="connect"
                     result=0
                     break
                 fi
@@ -471,6 +769,7 @@ script_picker_run() {
                         if row=$(_picker_row_for_original_index "$orig_key"); then
                             selected=$row
                             PICKER_SELECTED_NAME=${PICKER_ROW_NAMES[$((selected - 1))]}
+                            PICKER_ACTION="connect"
                             result=0
                             break
                         fi

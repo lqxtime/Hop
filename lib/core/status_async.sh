@@ -103,6 +103,7 @@ status_async_poll() {
         name="${SCRIPT_NAMES[$idx]}"
         if [ -f "$work/$name.done" ]; then
             status_parse_host "$idx" "$name" "$work"
+            status_record_result "$idx"
             wait "${STATUS_WORKER_PIDS[$i]}" 2> /dev/null || true
             rm -f -- "$work/$name.raw" "$work/$name.err" "$work/$name.rc" "$work/$name.done"
             if [ "${STAT_PENDING[$idx]:-0}" = "1" ]; then

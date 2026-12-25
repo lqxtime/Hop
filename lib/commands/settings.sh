@@ -12,14 +12,21 @@ Show or update persistent hop settings. The settings file lives at
 ~/.config/hop/config and can be relocated with HOP_CONFIG_FILE. Environment
 variables override saved values.
 
-In the interactive menu, Settings edits the monitoring fields plus AI
-provider, endpoint, model, and API key. The API key is stored in the system
-keyring; leaving that field blank keeps the current key.
+In the interactive menu, Settings edits the monitoring and recording fields
+plus AI provider, endpoint, model, and API key. The API key is stored in the
+system keyring; leaving that field blank keeps the current key.
 
 Keys:
   status_parallel    Maximum concurrent status probes (1-64, default 8)
   probe_timeout      Seconds allowed for each probe (1-120, default 8)
   monitor_interval   Default monitor refresh interval (1-3600, default 5)
+  record_sessions    Record interactive SSH sessions: on or off (default on)
+  log_retention_days Delete logs older than N days when recording starts
+                     (0 keeps logs forever, 1-3650, default 0)
+  log_max_mb         Delete oldest logs above this total size in MB
+                     (0 keeps logs unbounded, 1-1048576, default 0)
+  alert_command      Shell command run after a host health level changes
+                     (single line, empty disables alerts; receives HOP_ALERT_*)
   warn_pct           Warning threshold percentage (1-99, default 70)
   crit_pct           Critical threshold percentage (1-100, default 85)
   ai_provider        AI provider: openai or anthropic (default empty)
@@ -30,6 +37,8 @@ Examples:
   hop settings
   hop settings set status_parallel 4
   hop settings set monitor_interval 10
+  hop settings set record_sessions off
+  hop settings set log_retention_days 30
   hop settings set ai_provider openai
   hop settings reset
 
@@ -54,22 +63,34 @@ settings_print_summary() {
     fi
 
     local ai_provider=${SETTING_VALUES[5]} ai_endpoint=${SETTING_VALUES[6]} ai_model=${SETTING_VALUES[7]}
+    local log_max_mb=${SETTING_VALUES[10]} alert_command=${SETTING_VALUES[11]}
     if [ -z "$ai_provider" ]; then ai_provider="not set"; fi
     if [ -z "$ai_endpoint" ]; then ai_endpoint="not set"; fi
     if [ -z "$ai_model" ]; then ai_model="not set"; fi
+    if [ "$log_max_mb" = "0" ]; then log_max_mb="unlimited"; else log_max_mb="${log_max_mb} MB"; fi
+    if [ -z "$alert_command" ]; then alert_command="not set"; fi
 
-    local -a labels=("Parallel probes" "Probe timeout" "Monitor interval" "Warning threshold" "Critical threshold" "AI provider" "AI endpoint" "AI model")
+    local -a labels=("Parallel probes" "Probe timeout" "Monitor interval" "Record sessions" "Log retention" "Log size cap" "Warning threshold" "Critical threshold" "Alert hook" "AI provider" "AI endpoint" "AI model")
     local -a values=(
         "${SETTING_VALUES[0]} hosts"
         "${SETTING_VALUES[1]} seconds"
         "${SETTING_VALUES[2]} seconds"
+        "${SETTING_VALUES[8]}"
+        "${SETTING_VALUES[9]} days"
+        "$log_max_mb"
         "${SETTING_VALUES[3]}%"
         "${SETTING_VALUES[4]}%"
+        "$alert_command"
         "$ai_provider"
         "$ai_endpoint"
         "$ai_model"
     )
-    local -a sources=("${SETTING_SOURCES[@]:0:8}")
+    local -a sources=(
+        "${SETTING_SOURCES[0]}" "${SETTING_SOURCES[1]}" "${SETTING_SOURCES[2]}"
+        "${SETTING_SOURCES[8]}" "${SETTING_SOURCES[9]}" "${SETTING_SOURCES[10]}"
+        "${SETTING_SOURCES[3]}" "${SETTING_SOURCES[4]}" "${SETTING_SOURCES[11]}"
+        "${SETTING_SOURCES[5]}" "${SETTING_SOURCES[6]}" "${SETTING_SOURCES[7]}"
+    )
 
     visual_section_bar "Settings" "$((term_width - 2))"
     local i label_display value_display source_display max_value pad_width
@@ -108,22 +129,26 @@ form_build_settings() {
     FORM_RESET_FN="settings_form_reset_defaults"
     FORM_DRAFT_FN=""
     FORM_SECTION_TITLE=""
-    FORM_FIELD_SECTIONS=("Monitoring" "Monitoring" "Monitoring" "Monitoring" "Monitoring" "AI" "AI" "AI" "AI")
-    FORM_FIELD_LABELS=("Parallel probes" "Probe timeout (s)" "Monitor interval (s)" "Warning (%)" "Critical (%)" "AI provider" "AI endpoint" "AI model" "AI API key")
-    FORM_FIELD_KEYS=("status_parallel" "probe_timeout" "monitor_interval" "warn_pct" "crit_pct" "ai_provider" "ai_endpoint" "ai_model" "ai_api_key")
+    FORM_FIELD_SECTIONS=("Monitoring" "Monitoring" "Monitoring" "Monitoring" "Monitoring" "Monitoring" "Recording" "Recording" "Recording" "AI" "AI" "AI" "AI")
+    FORM_FIELD_LABELS=("Parallel probes" "Probe timeout (s)" "Monitor interval (s)" "Warning (%)" "Critical (%)" "Alert hook" "Record sessions" "Log retention (days)" "Log max size (MB)" "AI provider" "AI endpoint" "AI model" "AI API key")
+    FORM_FIELD_KEYS=("status_parallel" "probe_timeout" "monitor_interval" "warn_pct" "crit_pct" "alert_command" "record_sessions" "log_retention_days" "log_max_mb" "ai_provider" "ai_endpoint" "ai_model" "ai_api_key")
     FORM_FIELD_VALUES=(
         "$(settings_get status_parallel)"
         "$(settings_get probe_timeout)"
         "$(settings_get monitor_interval)"
         "$(settings_get warn_pct)"
         "$(settings_get crit_pct)"
+        "$(settings_get alert_command)"
+        "$(settings_get record_sessions)"
+        "$(settings_get log_retention_days)"
+        "$(settings_get log_max_mb)"
         "$(settings_get ai_provider)"
         "$(settings_get ai_endpoint)"
         "$(settings_get ai_model)"
         ""
     )
-    FORM_FIELD_HINTS=("1-64" "seconds (1-120)" "seconds (1-3600)" "percent (1-99)" "percent (1-100)" "openai, anthropic, or blank" "http(s) URL, blank to clear" "model name, blank to clear" "stored in keyring; blank keeps current")
-    FORM_FIELD_SECRET=(0 0 0 0 0 0 0 0 1)
+    FORM_FIELD_HINTS=("1-64" "seconds (1-120)" "seconds (1-3600)" "percent (1-99)" "percent (1-100)" "shell command, blank to disable" "on or off" "0 keeps forever (max 3650)" "0 unbounded (max 1048576)" "openai, anthropic, or blank" "http(s) URL, blank to clear" "model name, blank to clear" "stored in keyring; blank keeps current")
+    FORM_FIELD_SECRET=(0 0 0 0 0 0 0 0 0 0 0 0 1)
     FORM_ACTION_LABELS=(Save "Reset defaults" Cancel)
     FORM_ACTION_KEYS=(save reset cancel)
     FORM_SELECTED=0

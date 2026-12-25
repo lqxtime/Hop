@@ -14,8 +14,9 @@ Open the live status dashboard. The overview lists every connection script;
 Space marks servers for batch read-only inspection, and I runs the inspection
 on all marked servers. Enter opens the selected server's detail view. Pass a
 script name or index to open that server directly. Press C to connect with
-the existing ssh script. Probes run in the background and update the screen
-as each server replies.
+the existing ssh script; interactive connections are recorded when
+record_sessions is on. Probes run in the background and update the screen as
+each server replies.
 
 Options:
   --interval N     Refresh interval in seconds (default: 5, from hop settings)
@@ -29,7 +30,8 @@ Keys:
   Left/Right       Switch server in detail view
   C                Connect to the selected server
   A                Diagnose the selected server with AI (detail view; probe snapshot only)
-  R                Refresh immediately (re-run inspection in inspect view)
+  H                View probe history for the selected server (overview/detail)
+  R                Refresh immediately (re-run inspection or reload history)
   Esc              Go back; quits from the overview
 EOF
 }
@@ -37,6 +39,8 @@ EOF
 MONITOR_MARKED=()
 MONITOR_INSPECT_LINES=()
 MONITOR_INSPECT_MAX_SCROLL=0
+MONITOR_HISTORY_LINES=()
+MONITOR_HISTORY_MAX_SCROLL=0
 MONITOR_RESIZE_PENDING=0
 
 monitor_is_marked() {
@@ -205,6 +209,64 @@ monitor_render_inspect() {
     printf '\033[J'
 }
 
+monitor_render_history() {
+    local scroll=$1
+    local idx=$2
+    local name=${SCRIPT_NAMES[$idx]}
+    local term_width term_height page lines_count max_scroll pos end footer history_row
+    MONITOR_HISTORY_LINES=()
+    MONITOR_HISTORY_LINES+=("  ${BOLD}${name}${NC}  ${GRAY}latest 50 samples${NC}")
+    MONITOR_HISTORY_LINES+=("")
+    while IFS= read -r history_row; do
+        MONITOR_HISTORY_LINES+=("$history_row")
+    done < <(status_history_print "$name" 50)
+    term_width=$(visual_term_width)
+    term_height=$(visual_term_height)
+    lines_count=${#MONITOR_HISTORY_LINES[@]}
+    page=$((term_height - 5))
+    if [ "$page" -lt 1 ]; then
+        page=1
+    fi
+    max_scroll=$((lines_count - page))
+    if [ "$max_scroll" -lt 0 ]; then
+        max_scroll=0
+    fi
+    MONITOR_HISTORY_MAX_SCROLL=$max_scroll
+    if [ "$scroll" -gt "$max_scroll" ]; then
+        scroll=$max_scroll
+    fi
+    if [ "$scroll" -lt 0 ]; then
+        scroll=0
+    fi
+
+    printf '\033[H'
+    printf '%s' "$HOP_CLEAR"
+    visual_screen_title "History" "$name"
+    printf '%s%s\n' "$HOP_CLEAR" "$(visual_rule)"
+    pos=$scroll
+    end=$((scroll + page))
+    while [ "$pos" -lt "$end" ] && [ "$pos" -lt "$lines_count" ]; do
+        printf '%s%s\n' "$HOP_CLEAR" "${MONITOR_HISTORY_LINES[$pos]}"
+        pos=$((pos + 1))
+    done
+    printf '%s%s\n' "$HOP_CLEAR" "$(visual_rule)"
+    local footer_full="↑↓ Scroll · R Reload · H History · Esc Back"
+    local footer_small="↑↓ · R Reload · Esc Back"
+    local footer_max=$((term_width - 2))
+    if [ "$footer_max" -lt 1 ]; then
+        footer_max=1
+    fi
+    if [ "${#footer_full}" -le "$footer_max" ]; then
+        footer=$footer_full
+    elif [ "${#footer_small}" -le "$footer_max" ]; then
+        footer=$footer_small
+    else
+        footer=$(visual_fit_text "↑↓ · R · Esc Back" "$footer_max")
+    fi
+    printf '%s%s%s%s\n' "$HOP_CLEAR" "$GRAY" "$footer" "$NC"
+    printf '\033[J'
+}
+
 monitor_render_screen() {
     local view=$1 selected=$2 interval=$3 total=$4 notice=${5:-} notice_color=${6:-}
     local idx=$((selected - 1))
@@ -231,9 +293,9 @@ monitor_render_screen() {
             printf '%s%s%s%s\n' "$HOP_CLEAR" "$notice_color" "$notice" "$NC"
         fi
         printf '%s%s\n' "$HOP_CLEAR" "$(visual_rule)"
-        local footer_full="↑↓ Move · Space Mark · I Inspect(${mark_count}) · Enter · C Connect · R Refresh · Esc Quit"
-        local footer_mid="↑↓ · Space Mark · I Inspect(${mark_count}) · Enter · C · R · Esc Quit"
-        local footer_small="Space · I Inspect(${mark_count}) · C · R · Esc Quit"
+        local footer_full="↑↓ Move · Space Mark · I Inspect(${mark_count}) · Enter · H History · C · R · Esc Quit"
+        local footer_mid="↑↓ · Space Mark · I Inspect(${mark_count}) · Enter · H History · C · R · Esc Quit"
+        local footer_small="Space · I Inspect(${mark_count}) · H History · C · R · Esc Quit"
         if [ "${#footer_full}" -le "$notice_max" ]; then
             footer=$footer_full
         elif [ "${#footer_mid}" -le "$notice_max" ]; then
@@ -250,9 +312,9 @@ monitor_render_screen() {
             printf '%s%s%s%s\n' "$HOP_CLEAR" "$notice_color" "$notice" "$NC"
         fi
         printf '%s%s\n' "$HOP_CLEAR" "$(visual_rule)"
-        local footer_full="←→ Switch server · C Connect · R Refresh · A Diagnose · Esc Overview"
-        local footer_mid="←→ Switch · C · R Refresh · A Diagnose · Esc Overview"
-        local footer_small="C · R Refresh · A Diagnose · Esc Overview"
+        local footer_full="←→ Switch · H History · C Connect · R Refresh · A Diagnose · Esc Overview"
+        local footer_mid="←→ Switch · H History · C · R · A Diagnose · Esc Overview"
+        local footer_small="H History · C · R · A Diagnose · Esc Overview"
         if [ "${#footer_full}" -le "$notice_max" ]; then
             footer=$footer_full
         elif [ "${#footer_mid}" -le "$notice_max" ]; then
@@ -391,7 +453,9 @@ monitor_scripts() {
         if [ -n "$recent_error" ]; then
             log_warning "Could not save recent connection: ${recent_error}"
         fi
-        exec "$script_file"
+        local rc=0
+        connect_session "$name" || rc=$?
+        exit "$rc"
     }
 
     trap _hop_monitor_interrupt INT TERM
@@ -402,7 +466,8 @@ monitor_scripts() {
     status_async_start "$STATUS_WORK" "" 1
 
     MONITOR_MARKED=()
-    local need_redraw=1 key choice inspect_scroll=0 ai_scroll=0 notice="" notice_color="" ai_idx=0
+    local need_redraw=1 key choice inspect_scroll=0 ai_scroll=0 history_scroll=0 history_return_view="overview"
+    local notice="" notice_color="" ai_idx=0
     local refresh_ticks=0 last_term_width
     last_term_width=$(visual_term_width)
     while true; do
@@ -431,6 +496,8 @@ monitor_scripts() {
         if [ "$need_redraw" -eq 1 ]; then
             if [ "$view" = "inspect" ]; then
                 monitor_render_inspect "$inspect_scroll"
+            elif [ "$view" = "history" ]; then
+                monitor_render_history "$history_scroll" "$((selected - 1))"
             elif [ "$view" = "ai" ]; then
                 ai_diagnose_render "$ai_scroll"
             else
@@ -482,6 +549,48 @@ monitor_scripts() {
                     ;;
                 ESC)
                     view="detail"
+                    status_async_start "$STATUS_WORK" "" 0
+                    need_redraw=1
+                    ;;
+                QUIT)
+                    _hop_monitor_restore_terminal
+                    printf '\033[H\033[J'
+                    trap - INT TERM
+                    return 0
+                    ;;
+            esac
+            continue
+        fi
+
+        if [ "$view" = "history" ]; then
+            case "$key" in
+                TIMEOUT) ;;
+                UP)
+                    if [ "$history_scroll" -gt 0 ]; then
+                        history_scroll=$((history_scroll - 1))
+                        need_redraw=1
+                    fi
+                    ;;
+                DOWN)
+                    if [ "$history_scroll" -lt "$MONITOR_HISTORY_MAX_SCROLL" ]; then
+                        history_scroll=$((history_scroll + 1))
+                        need_redraw=1
+                    fi
+                    ;;
+                TOP)
+                    history_scroll=0
+                    need_redraw=1
+                    ;;
+                BOTTOM)
+                    history_scroll=$MONITOR_HISTORY_MAX_SCROLL
+                    need_redraw=1
+                    ;;
+                CHAR:r | CHAR:R)
+                    need_redraw=1
+                    ;;
+                ESC | CHAR:h | CHAR:H)
+                    view=$history_return_view
+                    history_scroll=0
                     status_async_start "$STATUS_WORK" "" 0
                     need_redraw=1
                     ;;
@@ -556,6 +665,13 @@ monitor_scripts() {
                         status_async_start "$STATUS_WORK" "" 0
                     fi
                 fi
+                ;;
+            CHAR:h | CHAR:H)
+                history_return_view=$view
+                history_scroll=0
+                status_async_cancel
+                view="history"
+                need_redraw=1
                 ;;
             CHAR:r | CHAR:R)
                 status_async_cancel

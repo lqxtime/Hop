@@ -17,19 +17,25 @@ status_find_index() {
 
 show_status_help() {
     cat << 'EOF'
-Usage: hop status [--json] [name|index]
+Usage: hop status [--json] [--history] [name|index]
 
 Show a visualized health overview for every connection script, or the detailed
 dashboard for one server. Uses the existing ssh-* scripts to run a read-only
 probe; passwords are read from the system keyring and never printed.
 
+Every probe appends a lightweight sample to ~/.config/hop/monitor-history so
+--history can show recent states and CPU/memory/disk/GPU values without
+re-probing.
+
 Options:
   --json           Print machine-readable JSON instead of the dashboard
+  --history        Show recent persisted samples instead of probing now
   -h, --help       Show this help
 
 Examples:
   hop status
   hop status A100
+  hop status --history A100
   hop status --json
   hop monitor
 EOF
@@ -89,8 +95,43 @@ status_print_json() {
     printf ']}\n'
 }
 
+status_history_command() {
+    local json=$1 filter=$2
+    local target_idx="" names=() name i
+    load_script_names
+    if [ "${#SCRIPT_NAMES[@]}" -eq 0 ]; then
+        die "No SSH scripts found (directory: ${SCRIPTS_DIR})"
+    fi
+    if [ -n "$filter" ]; then
+        resolve_script "$filter"
+        if ! target_idx=$(status_find_index "$RESOLVED_NAME"); then
+            die "Script not found: ssh-${RESOLVED_NAME}"
+        fi
+        names=("${SCRIPT_NAMES[$target_idx]}")
+    else
+        names=("${SCRIPT_NAMES[@]}")
+    fi
+    if [ "$json" -eq 1 ]; then
+        printf '{"generated_at":"%s","history":{' "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+        local first=1
+        for name in "${names[@]}"; do
+            if [ "$first" -eq 0 ]; then printf ','; fi
+            first=0
+            printf '"%s":%s' "$(status_json_escape "$name")" "$(status_history_json_rows "$name" 20)"
+        done
+        printf '}}\n'
+        return 0
+    fi
+    printf '\n'
+    for name in "${names[@]}"; do
+        visual_section_heading "$VISUAL_DOT" "History · ${name}"
+        status_history_print "$name" 20
+    done
+    printf '\n'
+}
+
 status_script() {
-    local json=0 filter=""
+    local json=0 history=0 filter=""
     while [ $# -gt 0 ]; do
         case "$1" in
             -h | --help)
@@ -99,6 +140,10 @@ status_script() {
                 ;;
             --json)
                 json=1
+                shift
+                ;;
+            --history)
+                history=1
                 shift
                 ;;
             -*)
@@ -117,6 +162,10 @@ status_script() {
     load_script_names
     if [ "${#SCRIPT_NAMES[@]}" -eq 0 ]; then
         die "No SSH scripts found (directory: ${SCRIPTS_DIR})"
+    fi
+    if [ "$history" -eq 1 ]; then
+        status_history_command "$json" "$filter"
+        return 0
     fi
 
     local target_idx=""

@@ -1,0 +1,76 @@
+#!/usr/bin/expect -f
+# hop - background port-forward runner for password profiles.
+# Reads the password from the environment, never argv. Unknown host keys are
+# rejected by StrictHostKeyChecking=yes instead of being accepted silently.
+
+set timeout 30
+set ssh_bin $env(HOP_TUNNEL_SSH_BIN)
+set args [list $ssh_bin -N -o ExitOnForwardFailure=yes -o StrictHostKeyChecking=yes -o NumberOfPasswordPrompts=1]
+set args [concat $args $argv]
+set password ""
+if {[info exists env(HOP_REMOTE_PASSWORD)]} {
+    set password $env(HOP_REMOTE_PASSWORD)
+    unset env HOP_REMOTE_PASSWORD
+}
+spawn {*}$args
+expect {
+    -nocase -re {remote host identification has changed} {
+        puts stderr "hop tunnel: host key changed"
+        exit 21
+    }
+    -nocase -re {host key verification failed} {
+        puts stderr "hop tunnel: host key verification failed"
+        exit 20
+    }
+    -nocase -re {connection refused|connection timed out|operation timed out|no route to host|could not resolve hostname|network is unreachable} {
+        exit 24
+    }
+    -nocase -re {(password|passcode).*:\s*$} {
+        if {$password eq ""} {
+            exit 22
+        }
+        send -- "$password\r"
+        expect {
+            -nocase -re {permission denied, please try again|permission denied \([a-z0-9,.-]+\)|too many authentication failures} {
+                puts stderr "hop tunnel: authentication failed"
+                exit 22
+            }
+            -nocase -re {remote host identification has changed} { exit 21 }
+            -nocase -re {host key verification failed} { exit 20 }
+            -nocase -re {remote port forwarding failed|local port forwarding failed|cannot listen to port|bind \[} {
+                puts stderr "hop tunnel: port forward failed to bind"
+                exit 27
+            }
+            eof {
+                set wait_result [wait]
+                set code [lindex $wait_result 3]
+                if {![string is integer -strict $code]} { exit 1 }
+                exit $code
+            }
+            timeout { exit 23 }
+        }
+        set timeout -1
+    }
+    -nocase -re {remote port forwarding failed|local port forwarding failed|cannot listen to port|bind \[} {
+        puts stderr "hop tunnel: port forward failed to bind"
+        exit 27
+    }
+    eof {
+        set wait_result [wait]
+        set code [lindex $wait_result 3]
+        if {![string is integer -strict $code]} { exit 1 }
+        exit $code
+    }
+    timeout { exit 23 }
+}
+# SSH may continue running after the password prompt without producing more
+# output for a long time. Keep expecting with no timeout until it exits.
+expect {
+    eof {
+        set wait_result [wait]
+        set code [lindex $wait_result 3]
+        if {![string is integer -strict $code]} { exit 1 }
+        exit $code
+    }
+    timeout { exp_continue }
+}

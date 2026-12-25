@@ -304,9 +304,10 @@ status_render_overview_rows() {
     visual_section_bar "Servers" "$rule_width"
 
     for i in "${!SCRIPT_NAMES[@]}"; do
-        local marker="  " mark="  "
+        local marker="  " mark="  " is_selected=0
         if [ "$selected" -gt 0 ] && [ "$((i + 1))" -eq "$selected" ]; then
             marker="${CYAN}${VISUAL_CARET}${NC} "
+            is_selected=1
         fi
         local m
         for m in ${marked[@]+"${marked[@]}"}; do
@@ -328,7 +329,7 @@ status_render_overview_rows() {
             name="${name:0:$((name_width - 1))}~"
         fi
         local name_color="$BOLD"
-        if [ "$selected" -gt 0 ] && [ "$((i + 1))" -eq "$selected" ]; then
+        if [ "$is_selected" -eq 1 ]; then
             name_color="${BOLD}${CYAN}"
         fi
         host_disp="${STAT_TARGET[$i]:-}"
@@ -353,7 +354,7 @@ status_render_overview_rows() {
         else
             bar_text=$(visual_bar "$score" "$bar_width" 0 "$level_color")
             state_text="${level_color}$(printf '%3d/100' "$score")${NC}"
-            if [ "$level" != "ok" ]; then
+            if [ "$level" != "ok" ] && [ "$is_selected" -eq 0 ]; then
                 issues_text=$(status_host_issues "$i")
                 issue_color=$level_color
             fi
@@ -387,7 +388,7 @@ status_render_overview_rows() {
         fi
         printf '\n'
 
-        if [ "$selected" -gt 0 ] && [ "$((i + 1))" -eq "$selected" ] && [ "$level" != "offline" ] && [ "$level" != "pending" ]; then
+        if [ "$is_selected" -eq 1 ] && [ "$level" != "offline" ] && [ "$level" != "pending" ]; then
             local cpu_int="" mem_value="" disk_value="" gpu_pct=""
             local chip_width=8
             if [ "$term_width" -lt 100 ]; then
@@ -413,7 +414,11 @@ status_render_overview_rows() {
 
             local -a chip_labels=(cpu mem disk) chip_values=("$cpu_int" "$mem_value" "$disk_value")
             if [ "${STAT_GPU_COUNT[$i]:-0}" -gt 0 ]; then
-                chip_labels+=(gpu)
+                if [ -n "${STAT_GPU_UTIL_IDX[$i]:-}" ]; then
+                    chip_labels+=("GPU${STAT_GPU_UTIL_IDX[$i]}")
+                else
+                    chip_labels+=(gpu)
+                fi
                 chip_values+=("$gpu_pct")
             fi
             local chip_idx chip_text chip_w chip_pct chip_line_width=0 chip_on_line=0

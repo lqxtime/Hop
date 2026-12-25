@@ -197,7 +197,7 @@ status_parse_host() {
         HIST_DISK[$idx]=$(status_append_history "${HIST_DISK[$idx]:-}" "$disk_pct")
     fi
 
-    local gpu_count=0 gpu_util_max=-1 gpu_mem_pct10=0 gpu_temp=-1
+    local gpu_count=0 gpu_util_max=-1 gpu_util_idx="" gpu_mem_pct10=0 gpu_temp=-1
     local gpu_mem_used_sum=0 gpu_mem_total_sum=0
     if [ -n "$gpu_lines" ]; then
         local g_idx g_name g_util g_mused g_mtotal g_temp
@@ -208,6 +208,7 @@ status_parse_host() {
             case "$g_util" in '' | *[!0-9]*) ;; *)
                 if [ "$gpu_util_max" -lt 0 ] || [ "$g_util" -gt "$gpu_util_max" ]; then
                     gpu_util_max=$g_util
+                    gpu_util_idx=$g_idx
                 fi
                 ;;
             esac
@@ -227,8 +228,10 @@ status_parse_host() {
     STAT_GPU_COUNT[$idx]=$gpu_count
     if [ "$gpu_util_max" -ge 0 ]; then
         STAT_GPU_UTIL[$idx]=$gpu_util_max
+        STAT_GPU_UTIL_IDX[$idx]=$gpu_util_idx
     else
         STAT_GPU_UTIL[$idx]=""
+        STAT_GPU_UTIL_IDX[$idx]=""
     fi
     STAT_GPU_MEM_PCT10[$idx]=$gpu_mem_pct10
     STAT_GPU_MEM_PCT[$idx]=$(((gpu_mem_pct10 + 5) / 10))

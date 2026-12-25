@@ -15,15 +15,26 @@ readonly HOP_BASE_LOADED=1
 # Constants
 # ============================================================================
 
-readonly HOP_VERSION="1.2.0"
+readonly HOP_VERSION="1.7.0"
 readonly HOP_TAGLINE="Smarter SSH, one hop away."
 
 SCRIPTS_DIR="${HOP_SCRIPTS_DIR:-$HOME/.ssh/scripts}"
 SSH_DIR="${HOP_SSH_DIR:-$HOME/.ssh}"
 HOP_CONFIG_FILE="${HOP_CONFIG_FILE:-${XDG_CONFIG_HOME:-$HOME/.config}/hop/config}"
 HOP_STATE_DIR="${HOP_STATE_DIR:-$(dirname "$HOP_CONFIG_FILE")}"
+HOP_RECORDS_DIR="${HOP_RECORDS_DIR:-${HOP_STATE_DIR}/records}"
 readonly EXPECT_BIN="${HOP_EXPECT_BIN:-/usr/bin/expect}"
 readonly SSH_BIN="${HOP_SSH_BIN:-/usr/bin/ssh}"
+readonly SFTP_BIN="${HOP_SFTP_BIN:-/usr/bin/sftp}"
+readonly SCP_BIN="${HOP_SCP_BIN:-/usr/bin/scp}"
+
+# Terminal recorder used by session recording; resolved at startup so the path
+# is stable, with an explicit error when a recording cannot find it.
+RECORD_SCRIPT_BIN="${HOP_RECORD_SCRIPT_BIN:-}"
+if [ -z "$RECORD_SCRIPT_BIN" ] && command -v script > /dev/null 2>&1; then
+    RECORD_SCRIPT_BIN="$(command -v script)"
+fi
+readonly RECORD_SCRIPT_BIN
 
 # Platform: macOS reads credentials from the built-in Keychain via security(1);
 # Linux and Windows WSL use the Secret Service via secret-tool(1) from libsecret.
@@ -218,14 +229,32 @@ ensure_scripts_dir() {
 # ============================================================================
 
 # Parse the ssh target from a script into SCRIPT_TARGET_USER,
-# SCRIPT_TARGET_HOST and SCRIPT_TARGET_PORT. The spawn/exec ssh line is the
-# source of truth for both legacy and hop-generated scripts.
+# SCRIPT_TARGET_HOST and SCRIPT_TARGET_PORT. Structured scripts read the
+# `# hop-*` metadata block; legacy scripts parse their spawn/exec ssh line.
 load_script_target() {
     local file=$1
     SCRIPT_TARGET_USER=""
     SCRIPT_TARGET_HOST=""
     SCRIPT_TARGET_PORT=""
     [ -f "$file" ] || return 0
+
+    if grep -q '^# hop-profile: 1$' "$file"; then
+        local parsed
+        parsed=$(awk '
+            /^# hop-user: / { sub(/^# hop-user: /, ""); user = $0 }
+            /^# hop-host: / { sub(/^# hop-host: /, ""); host = $0 }
+            /^# hop-port: / { sub(/^# hop-port: /, ""); port = $0 }
+            END { printf "%s\n%s\n%s\n.\n", user, host, port }
+        ' "$file")
+        local sentinel=""
+        {
+            IFS= read -r SCRIPT_TARGET_USER
+            IFS= read -r SCRIPT_TARGET_HOST
+            IFS= read -r SCRIPT_TARGET_PORT
+            IFS= read -r sentinel
+        } <<< "$parsed"
+        return 0
+    fi
 
     local parsed
     parsed=$(awk '

@@ -102,6 +102,14 @@ visual_repeat() {
     printf '%s' "$out"
 }
 
+# Indented menu group heading used by the main and Tools menus.
+visual_menu_section() {
+    local title=$1
+    local display
+    display=$(visual_fit_text "$title" "$(( $(visual_term_width) - 5 ))")
+    printf '%s  %s%s%s %s%s%s\n' "$HOP_CLEAR" "$CYAN" "$VISUAL_DOT" "$NC" "$BOLD" "$display" "$NC"
+}
+
 # Section heading: cyan icon and bold title.
 visual_section_heading() {
     local icon=$1 title=$2
@@ -176,6 +184,15 @@ visual_screen_title() {
             printf '%*s%s%s%s' "$pad" "" "$GRAY" "$right_display" "$NC"
         fi
     fi
+    printf '\n'
+}
+
+# Clear the screen and print a titled prompt header above a solid rule.
+visual_screen_header() {
+    local title=$1 right=${2:-}
+    printf '\033[H\033[J'
+    visual_screen_title "$title" "$right"
+    printf '%s\n' "$(visual_rule)"
     printf '\n'
 }
 

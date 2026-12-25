@@ -23,8 +23,8 @@ show_menu_banner() {
     local github="github.com/lqxtime/hop"
     local tagline="$HOP_TAGLINE"
     local version="v${HOP_VERSION}"
-    local -a right_plain=("" "$github" "$tagline" "$version" "" "")
-    local -a right_colored=("" "${BLUE}${github}${NC}" "$tagline" "${GRAY}${version}${NC}" "" "")
+    local -a right_plain=("" "" "$github" "$tagline" "$version" "")
+    local -a right_colored=("" "" "${BLUE}${github}${NC}" "$tagline" "${GRAY}${version}${NC}" "")
 
     local logo_width=0 line i right_width=0
     for line in "${logo_plain[@]}"; do
@@ -106,10 +106,13 @@ show_main_menu() {
     show_menu_banner
 
     show_menu_row 1 "Link" "Connect to a saved server" "$selected"
-    show_menu_row 2 "Add" "Add a server with SSH settings" "$selected"
-    show_menu_row 3 "Monitor" "Live server status dashboard" "$selected"
-    show_menu_row 4 "Edit" "Edit or remove a saved server" "$selected"
-    show_menu_row 5 "Settings" "Configure monitoring, AI, and thresholds" "$selected"
+    show_menu_row 2 "Quick" "One-off connection without saving a profile" "$selected"
+    show_menu_row 3 "Add" "Add a server with SSH settings" "$selected"
+    show_menu_row 4 "Monitor" "Live server status dashboard" "$selected"
+    show_menu_row 5 "Logs" "Browse session logs" "$selected"
+    show_menu_row 6 "Edit" "Edit or remove a saved server" "$selected"
+    show_menu_row 7 "Tools" "Keys, tunnels, bundles, doctor, and AI explain" "$selected"
+    show_menu_row 8 "Settings" "Configure monitoring, recording, AI, and thresholds" "$selected"
     printf '%s\n' "$HOP_CLEAR"
     if [[ -t 0 ]]; then
         footer="↑↓ Move · Enter Select · M Help · Esc Quit"
@@ -131,6 +134,8 @@ menu_select_script() {
         log_warning "No SSH scripts found (directory: ${SCRIPTS_DIR})"
         return 1
     fi
+    PICKER_ACTIONS_ENABLED=0
+    PICKER_SORT_MODE=""
     if ! script_picker_run "Select"; then
         return 1
     fi
@@ -190,13 +195,21 @@ interactive_main_menu() {
                 ;;
             2)
                 _hop_menu_begin_command
+                menu_quick_flow || rc=$?
+                if [ "$rc" -ne 2 ]; then
+                    _hop_menu_exit "$rc"
+                fi
+                return 0
+                ;;
+            3)
+                _hop_menu_begin_command
                 menu_add_flow || rc=$?
                 if [ "$rc" -eq 2 ]; then
                     return 0
                 fi
                 _hop_menu_exit "$rc"
                 ;;
-            3)
+            4)
                 _hop_menu_begin_command
                 monitor_scripts || rc=$?
                 if [ "$rc" -ne 0 ]; then
@@ -204,7 +217,15 @@ interactive_main_menu() {
                 fi
                 return 0
                 ;;
-            4)
+            5)
+                _hop_menu_begin_command
+                logs_scripts || rc=$?
+                if [ "$rc" -ne 0 ]; then
+                    _hop_menu_exit "$rc"
+                fi
+                return 0
+                ;;
+            6)
                 if menu_select_script; then
                     _hop_menu_begin_command
                     menu_edit_flow "$MENU_SELECTED_NAME" || rc=$?
@@ -215,7 +236,15 @@ interactive_main_menu() {
                 fi
                 return 0
                 ;;
-            5)
+            7)
+                _hop_menu_begin_command
+                menu_tools_flow || rc=$?
+                if [ "$rc" -ne 0 ]; then
+                    _hop_menu_exit "$rc"
+                fi
+                return 0
+                ;;
+            8)
                 _hop_menu_begin_command
                 menu_settings_flow || rc=$?
                 if [ "$rc" -eq 2 ]; then
@@ -267,14 +296,14 @@ interactive_main_menu() {
                 fi
                 ;;
             DOWN)
-                if [ "$current_option" -lt 5 ]; then
+                if [ "$current_option" -lt 8 ]; then
                     current_option=$((current_option + 1))
                 fi
                 ;;
             TOP) current_option=1 ;;
-            BOTTOM) current_option=5 ;;
+            BOTTOM) current_option=8 ;;
             ENTER) _hop_menu_launch "$current_option" ;;
-            CHAR:1 | CHAR:2 | CHAR:3 | CHAR:4 | CHAR:5)
+            CHAR:1 | CHAR:2 | CHAR:3 | CHAR:4 | CHAR:5 | CHAR:6 | CHAR:7 | CHAR:8)
                 _hop_menu_launch "${key#CHAR:}"
                 ;;
             MORE)

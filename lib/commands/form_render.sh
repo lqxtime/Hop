@@ -65,78 +65,141 @@ form_render() {
         visual_section_bar "$FORM_SECTION_TITLE" "$((term_width - 2))"
     fi
 
-    local i last_section=""
+    # Flatten section headers, separator blanks, and fields into display rows
+    # so long profiles scroll in a height-aware viewport around the selection.
+    local -a view_kinds=()
+    local -a view_fields=()
+    local -a view_sections=()
+    local i last_section="" section sel_item=0
     for i in "${!FORM_FIELD_LABELS[@]}"; do
         if [ "$use_field_sections" -eq 1 ]; then
-            local section=${FORM_FIELD_SECTIONS[$i]:-}
+            section=${FORM_FIELD_SECTIONS[$i]:-}
             if [ -n "$section" ] && [ "$section" != "$last_section" ]; then
                 if [ -n "$last_section" ]; then
-                    printf '\r\033[2K\n'
+                    view_kinds+=("blank")
+                    view_fields+=("")
+                    view_sections+=("")
                 fi
-                printf '%s' "$HOP_CLEAR"
-                visual_section_bar "$section" "$((term_width - 2))"
+                view_kinds+=("header")
+                view_fields+=("")
+                view_sections+=("$section")
                 last_section=$section
             fi
         fi
-        local selected=0
+        view_kinds+=("field")
+        view_fields+=("$i")
+        view_sections+=("")
         if [ "$i" -eq "$FORM_SELECTED" ]; then
-            selected=1
+            sel_item=$((${#view_kinds[@]} - 1))
         fi
-        local marker="  " label_color="" content=""
-        if [ "$selected" -eq 1 ]; then
-            marker="${CYAN}${VISUAL_CARET}${NC} "
-            label_color="${BOLD}${CYAN}"
+    done
+
+    local term_height msg_lines=0 available total_items view_start view_end pos
+    term_height=$(visual_term_height)
+    if [ -n "$msg1" ]; then
+        msg_lines=1
+    fi
+    if [ -n "$msg2" ]; then
+        msg_lines=2
+    fi
+    available=$((term_height - 4 - msg_lines))
+    if [ "$use_field_sections" -eq 0 ]; then
+        available=$((available - 1))
+    fi
+    if [ "$available" -lt 3 ]; then
+        available=3
+    fi
+    total_items=${#view_kinds[@]}
+    view_start=0
+    if [ "$total_items" -gt "$available" ]; then
+        view_start=$((sel_item - available + 1))
+        if [ "$view_start" -lt 0 ]; then
+            view_start=0
         fi
-        local label_text display_label
-        display_label=$(visual_fit_text "${FORM_FIELD_LABELS[$i]}" "$label_width")
-        label_text=$(printf '%-*s' "$label_width" "$display_label")
-        local raw=${FORM_FIELD_VALUES[$i]}
-        local hint=${FORM_FIELD_HINTS[$i]}
-        local display="$raw"
-        if [ "${FORM_FIELD_SECRET[$i]}" = "1" ] && [ -n "$raw" ] && [ "$FORM_REVEAL" -eq 0 ]; then
-            local stars="" j=0 count=${#raw}
-            while [ "$j" -lt "$count" ]; do
-                stars="${stars}*"
-                j=$((j + 1))
-            done
-            display="$stars"
+        local max_start=$((total_items - available))
+        if [ "$view_start" -gt "$max_start" ]; then
+            view_start=$max_start
         fi
-        if [ "$selected" -eq 1 ]; then
-            if [ -n "$display" ]; then
-                if [ "$value_width" -gt 1 ]; then
-                    local max_display=$((value_width - 1)) keep
-                    if [ "${#display}" -gt "$max_display" ]; then
-                        keep=$((max_display - 1))
-                        if [ "$keep" -lt 0 ]; then
-                            keep=0
+    fi
+    view_end=$((view_start + available))
+    if [ "$view_end" -gt "$total_items" ]; then
+        view_end=$total_items
+    fi
+
+    pos=$view_start
+    while [ "$pos" -lt "$view_end" ]; do
+        case "${view_kinds[$pos]}" in
+            blank)
+                printf '\r\033[2K\n'
+                ;;
+            header)
+                printf '%s' "$HOP_CLEAR"
+                visual_section_bar "${view_sections[$pos]}" "$((term_width - 2))"
+                ;;
+            field)
+                i=${view_fields[$pos]}
+                local selected=0
+                if [ "$i" -eq "$FORM_SELECTED" ]; then
+                    selected=1
+                fi
+                local marker="  " label_color="" content=""
+                if [ "$selected" -eq 1 ]; then
+                    marker="${CYAN}${VISUAL_CARET}${NC} "
+                    label_color="${BOLD}${CYAN}"
+                fi
+                local label_text display_label
+                display_label=$(visual_fit_text "${FORM_FIELD_LABELS[$i]}" "$label_width")
+                label_text=$(printf '%-*s' "$label_width" "$display_label")
+                local raw=${FORM_FIELD_VALUES[$i]}
+                local hint=${FORM_FIELD_HINTS[$i]}
+                local display="$raw"
+                if [ "${FORM_FIELD_SECRET[$i]}" = "1" ] && [ -n "$raw" ] && [ "$FORM_REVEAL" -eq 0 ]; then
+                    local stars="" j=0 count=${#raw}
+                    while [ "$j" -lt "$count" ]; do
+                        stars="${stars}*"
+                        j=$((j + 1))
+                    done
+                    display="$stars"
+                fi
+                if [ "$selected" -eq 1 ]; then
+                    if [ -n "$display" ]; then
+                        if [ "$value_width" -gt 1 ]; then
+                            local max_display=$((value_width - 1)) keep
+                            if [ "${#display}" -gt "$max_display" ]; then
+                                keep=$((max_display - 1))
+                                if [ "$keep" -lt 0 ]; then
+                                    keep=0
+                                fi
+                                display="…${display:$(( ${#display} - keep ))}"
+                            fi
+                        else
+                            display=""
                         fi
-                        display="…${display:$(( ${#display} - keep ))}"
+                        content="${display}${CYAN}${FORM_CURSOR}${NC}"
+                    else
+                        hint=$(visual_fit_text "$hint" "$((value_width - 1))")
+                        content="${CYAN}${FORM_CURSOR}${NC}"
+                        if [ -n "$hint" ]; then
+                            content="${content}${GRAY}${hint}${NC}"
+                        fi
                     fi
                 else
-                    display=""
+                    if [ -n "$display" ]; then
+                        if [ "$value_width" -eq 1 ]; then
+                            display="…"
+                        else
+                            display=$(visual_fit_text "$display" "$value_width")
+                        fi
+                        content="$display"
+                    elif [ -n "$hint" ]; then
+                        hint=$(visual_fit_text "$hint" "$value_width")
+                        content="${GRAY}${hint}${NC}"
+                    fi
                 fi
-                content="${display}${CYAN}${FORM_CURSOR}${NC}"
-            else
-                hint=$(visual_fit_text "$hint" "$((value_width - 1))")
-                content="${CYAN}${FORM_CURSOR}${NC}"
-                if [ -n "$hint" ]; then
-                    content="${content}${GRAY}${hint}${NC}"
-                fi
-            fi
-        else
-            if [ -n "$display" ]; then
-                if [ "$value_width" -eq 1 ]; then
-                    display="…"
-                else
-                    display=$(visual_fit_text "$display" "$value_width")
-                fi
-                content="$display"
-            elif [ -n "$hint" ]; then
-                hint=$(visual_fit_text "$hint" "$value_width")
-                content="${GRAY}${hint}${NC}"
-            fi
-        fi
-        printf '\r\033[2K%s%s%s%s%s\n' "$marker" "$label_color" "$label_text" "$NC" "$content"
+                printf '\r\033[2K%s%s%s%s%s\n' "$marker" "$label_color" "$label_text" "$NC" "$content"
+                ;;
+        esac
+        pos=$((pos + 1))
     done
 
     if [ -n "$msg1" ]; then

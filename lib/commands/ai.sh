@@ -24,10 +24,11 @@ AI_RAW=""
 
 show_ai_help() {
     cat << 'EOF'
-Usage: hop ai <create|plan|diagnose|status|key> [args]
+Usage: hop ai <create|plan|diagnose|explain|status|key> [args]
 
-Use the configured AI provider for two jobs: draft SSH connection fields from
-a natural-language description, or explain a server's monitoring snapshot.
+Use the configured AI provider to draft SSH connection fields from a
+natural-language description, explain a server's monitoring snapshot, or
+explain a connection/session failure.
 The provider, endpoint, and model must be configured explicitly; no provider
 is assumed and local credentials are never sent.
 
@@ -40,6 +41,9 @@ Commands:
   create "<description>"   Draft a connection, show a preview, confirm, and save
   plan "<description>"     Print the validated draft without saving or writing
   diagnose <name|index>    Probe one server and explain its health with AI
+  explain (--log <id|index> | --test <name|index>) [--yes] [--dry-run]
+                           Explain a saved session log or failed connection test;
+                           shows the bounded context before sending unless --yes
   status                   Show provider, endpoint, model, and API key source
   key set                  Store the AI API key in the system keyring (hidden input)
   key clear                Remove the stored AI API key
@@ -59,6 +63,8 @@ Examples:
   hop ai plan "A100 box at 10.1.4.103, login root, name a100, training server"
   hop ai create "Internal web box at 192.0.2.10, user deploy, port 2222, note staging"
   hop ai diagnose A100
+  hop ai explain --log 1 --dry-run
+  hop ai explain --test A100
 
 Options:
   -h, --help       Show this help
@@ -327,7 +333,14 @@ ai_create_from_description() {
             ;;
     esac
 
-    if ! create_script_apply "$AI_NAME" "$AI_USER" "$AI_HOST" "$AI_PORT" "$AI_COMMENT" keyring_store_interactive 1; then
+    profile_reset
+    PROFILE_NAME=$AI_NAME
+    PROFILE_USER=$AI_USER
+    PROFILE_HOST=$AI_HOST
+    PROFILE_PORT=$AI_PORT
+    PROFILE_COMMENT=$AI_COMMENT
+    PROFILE_AUTH="password"
+    if ! install_profile_script keyring_store_interactive 1; then
         AI_ERROR=$CREATE_ERROR
         return 1
     fi
@@ -514,6 +527,10 @@ ai_script() {
                 die "Usage: hop ai diagnose \"<name|index>\""
             fi
             ai_diagnose_command "$1"
+            return $?
+            ;;
+        explain)
+            ai_explain_command "$@"
             return $?
             ;;
         status)

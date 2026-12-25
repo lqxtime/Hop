@@ -44,9 +44,32 @@ keyring_missing_hint() {
 # password. $service and $env(USER) are left as Tcl variables on purpose.
 keyring_expect_lookup() {
     case "$HOP_OS" in
-        macos) echo "${SECURITY_BIN} find-generic-password -a \$env(USER) -s \$service -w" ;;
-        linux) echo "${SECRET_TOOL_BIN} lookup service \$service username \$env(USER)" ;;
+        macos) echo "{${SECURITY_BIN}} find-generic-password -a \$env(USER) -s \$service -w" ;;
+        linux) echo "{${SECRET_TOOL_BIN}} lookup service \$service username \$env(USER)" ;;
     esac
+}
+
+# Read a password from the terminal without echo and print it to stdout.
+# Returns nonzero with an explicit error when stdin is not a terminal or the
+# password is empty. Callers must capture stdout, never print the value.
+keyring_read_password() {
+    local prompt=$1 password=""
+    if [ ! -t 0 ]; then
+        log_error "Password input requires a terminal"
+        return 1
+    fi
+    printf '%s' "$prompt"
+    if ! IFS= read -r -s password; then
+        printf '\n'
+        log_error "Failed to read the password"
+        return 1
+    fi
+    printf '\n'
+    if [ -z "$password" ]; then
+        log_error "Password is empty"
+        return 1
+    fi
+    printf '%s' "$password"
 }
 
 # Prompt for the login password and store it under service hop:<name>.

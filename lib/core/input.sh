@@ -38,7 +38,8 @@ _hop_read_escape_tail_byte() {
 
 # Read one key press and print a raw token: UP, DOWN, LEFT, RIGHT, TOP,
 # BOTTOM, ENTER, TAB, BACKSPACE, ESC, TIMEOUT, QUIT, REVEAL,
-# CTRL_A, CTRL_D, CTRL_R, CTRL_S, CHAR:<c> or OTHER.
+# CTRL_A, CTRL_D, CTRL_E, CTRL_F, CTRL_K, CTRL_L, CTRL_O, CTRL_R, CTRL_S,
+# CTRL_T, CTRL_Y, CHAR:<c> or OTHER.
 # The optional argument is a timeout in seconds; on timeout TIMEOUT is
 # returned. Multi-byte UTF-8 characters are assembled into one CHAR token.
 read_key_raw() {
@@ -123,9 +124,16 @@ read_key_raw() {
         $'\x03') echo "QUIT" ;;
         $'\x01') echo "CTRL_A" ;;
         $'\x04') echo "CTRL_D" ;;
+        $'\x05') echo "CTRL_E" ;;
+        $'\x06') echo "CTRL_F" ;;
+        $'\x0b') echo "CTRL_K" ;;
+        $'\x0c') echo "CTRL_L" ;;
+        $'\x0f') echo "CTRL_O" ;;
         $'\x10') echo "REVEAL" ;;
         $'\x12') echo "CTRL_R" ;;
         $'\x13') echo "CTRL_S" ;;
+        $'\x14') echo "CTRL_T" ;;
+        $'\x19') echo "CTRL_Y" ;;
         [[:print:]]) echo "CHAR:$key" ;;
         *) echo "OTHER" ;;
     esac

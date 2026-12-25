@@ -45,6 +45,7 @@ STAT_PROC_LINES=()
 STAT_GPU_LINES=()
 STAT_GPU_COUNT=()
 STAT_GPU_UTIL=()
+STAT_GPU_UTIL_IDX=()
 STAT_GPU_MEM_PCT10=()
 STAT_GPU_MEM_PCT=()
 STAT_GPU_TEMP=()
@@ -54,6 +55,8 @@ STAT_DISKIO_R_RATE=()
 STAT_DISKIO_W_RATE=()
 STAT_COLLECT_TS=()
 STAT_LAST_OK=()
+STAT_WARN_PCT=()
+STAT_CRIT_PCT=()
 # Previous raw counters and timestamps for rate calculation across refreshes.
 PREV_NET_RX=()
 PREV_NET_TX=()
@@ -114,6 +117,13 @@ status_append_history() {
 status_reset_host_state() {
     local idx=$1 name=$2 work=$3
     load_script_metadata "${SCRIPTS_DIR}/ssh-${name}"
+    STAT_WARN_PCT[$idx]=""
+    STAT_CRIT_PCT[$idx]=""
+    if grep -q '^# hop-profile: 1$' "${SCRIPTS_DIR}/ssh-${name}"; then
+        profile_load_from_script "${SCRIPTS_DIR}/ssh-${name}"
+        STAT_WARN_PCT[$idx]=$PROFILE_WARN_PCT
+        STAT_CRIT_PCT[$idx]=$PROFILE_CRIT_PCT
+    fi
     STAT_STATUS[$idx]="offline"
     STAT_PENDING[$idx]=0
     STAT_RC[$idx]=1
@@ -148,6 +158,7 @@ status_reset_host_state() {
     STAT_GPU_LINES[$idx]=""
     STAT_GPU_COUNT[$idx]=0
     STAT_GPU_UTIL[$idx]=""
+    STAT_GPU_UTIL_IDX[$idx]=""
     STAT_GPU_MEM_PCT10[$idx]=0
     STAT_GPU_MEM_PCT[$idx]=0
     STAT_GPU_TEMP[$idx]=""
@@ -207,5 +218,6 @@ status_collect_all() {
 
     for i in "${indices[@]}"; do
         status_parse_host "$i" "${SCRIPT_NAMES[$i]}" "$work"
+        status_record_result "$i"
     done
 }

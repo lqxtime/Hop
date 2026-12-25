@@ -132,6 +132,7 @@ remote_exec() {
     IFS= read -r first_line < "$script_file" || true
 
     local kind="" password="" user="" host="" port=""
+    local proxy_jump="" extra_options="" option nl=$'\n'
     case "$first_line" in
         *expect*)
             kind="expect"
@@ -142,6 +143,13 @@ remote_exec() {
             if [ -z "$user" ] || [ -z "$host" ]; then
                 echo "Cannot parse ssh target from ssh-${name}" >&2
                 return 26
+            fi
+            if grep -q '^# hop-profile: 1$' "$script_file"; then
+                profile_load_from_script "$script_file"
+                proxy_jump=$PROFILE_PROXY_JUMP
+                for option in ${PROFILE_OPTIONS[@]+"${PROFILE_OPTIONS[@]}"}; do
+                    extra_options="${extra_options:+${extra_options}${nl}}${option}"
+                done
             fi
             if grep -q '^# Credential: service hop:' "$script_file"; then
                 if ! keyring_available; then
@@ -172,6 +180,8 @@ remote_exec() {
     HOP_REMOTE_HOST="$host" \
     HOP_REMOTE_PORT="$port" \
     HOP_REMOTE_PASSWORD="$password" \
+    HOP_REMOTE_PROXY_JUMP="$proxy_jump" \
+    HOP_REMOTE_EXTRA_OPTIONS="$extra_options" \
     HOP_REMOTE_COMMAND="$command" \
     HOP_REMOTE_TIMEOUT="$timeout" \
     HOP_REMOTE_SSH_BIN="$SSH_BIN" \

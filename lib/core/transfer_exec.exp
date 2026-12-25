@@ -1,0 +1,128 @@
+#!/usr/bin/expect -f
+# hop - interactive sftp/scp runner for password profiles.
+# Reads the binary, label, args, timeout and password from the environment,
+# confirms an unknown host key with an explicit yes/no question, and clears
+# the password variable from the environment before spawning the tool.
+
+set timeout [expr {int($env(HOP_TRANSFER_TIMEOUT))}]
+set bin $env(HOP_TRANSFER_BIN)
+set label $env(HOP_TRANSFER_LABEL)
+set args {}
+if {[info exists env(HOP_TRANSFER_ARGS)] && $env(HOP_TRANSFER_ARGS) ne ""} {
+    set args [split $env(HOP_TRANSFER_ARGS) "\n"]
+}
+set password ""
+if {[info exists env(HOP_TRANSFER_PASSWORD)]} {
+    set password $env(HOP_TRANSFER_PASSWORD)
+    unset env(HOP_TRANSFER_PASSWORD)
+}
+unset env(HOP_TRANSFER_ARGS)
+unset env(HOP_TRANSFER_TIMEOUT)
+unset env(HOP_TRANSFER_BIN)
+unset env(HOP_TRANSFER_LABEL)
+
+if {$password eq ""} {
+    puts stderr "$label: system keyring credential is empty; set it with hop edit"
+    exit 1
+}
+
+proc finish {} {
+    set wait_result [wait]
+    set code [lindex $wait_result 3]
+    if {![string is integer -strict $code]} {
+        exit 1
+    }
+    exit $code
+}
+
+spawn $bin {*}$args
+set host_confirmed 0
+set password_sent 0
+while {1} {
+    expect {
+        -nocase -re {remote host identification has changed} {
+            puts stderr "$label: host key changed; remove the old key with ssh-keygen -R before retrying"
+            exit 1
+        }
+        -nocase -re {host key verification failed} {
+            puts stderr "$label: host key verification failed (known_hosts does not match this server)"
+            exit 1
+        }
+        -nocase -re {permission denied|authentication failed|too many authentication failures} {
+            puts stderr "$label: authentication failed"
+            exit 1
+        }
+        -nocase -re {yes/no} {
+            if {$host_confirmed} {
+                puts stderr "$label: unexpected host key prompt"
+                exit 1
+            }
+            puts stderr "$label: host key is not in known_hosts."
+            while {1} {
+                send_user "Continue connecting and add this host key? (yes/no): "
+                set saved_timeout $timeout
+                set timeout 120
+                expect_user -nocase -re "^(.*)\r?\n$" {
+                    set answer [string trim [string tolower $expect_out(1,string)]]
+                } timeout {
+                    set timeout $saved_timeout
+                    send "no\r"
+                    puts stderr "$label: no host key confirmation received; connection cancelled"
+                    exit 1
+                } eof {
+                    set timeout $saved_timeout
+                    send "no\r"
+                    puts stderr "$label: no host key confirmation received; connection cancelled"
+                    exit 1
+                }
+                set timeout $saved_timeout
+                if {$answer eq "yes" || $answer eq "no"} {
+                    break
+                }
+                send_user "Please answer yes or no.\n"
+            }
+            if {$answer eq "no"} {
+                send "no\r"
+                puts stderr "$label: host key was not accepted"
+                exit 1
+            }
+            send "yes\r"
+            set host_confirmed 1
+        }
+        -nocase -re {(password|passcode).*:\s*$} {
+            if {$password_sent} {
+                puts stderr "$label: authentication failed"
+                exit 1
+            }
+            send -- "$password\r"
+            set password_sent 1
+            set timeout 5
+            expect {
+                -nocase -re {permission denied|authentication failed|too many authentication failures} {
+                    puts stderr "$label: authentication failed"
+                    exit 1
+                }
+                -nocase -re {(password|passcode).*:\s*$} {
+                    puts stderr "$label: authentication failed"
+                    exit 1
+                }
+                -re {sftp> } {
+                    set timeout -1
+                    interact
+                    finish
+                }
+                eof { finish }
+                timeout {
+                    set timeout -1
+                    interact
+                    finish
+                }
+            }
+        }
+        eof { finish }
+        timeout {
+            puts stderr "$label: timed out waiting for the transfer prompt"
+            exit 1
+        }
+    }
+}

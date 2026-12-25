@@ -25,6 +25,16 @@ if {$kind eq "script"} {
     if {$env(HOP_REMOTE_PORT) ne ""} {
         lappend args -p $env(HOP_REMOTE_PORT)
     }
+    if {[info exists env(HOP_REMOTE_PROXY_JUMP)] && $env(HOP_REMOTE_PROXY_JUMP) ne ""} {
+        lappend args -J $env(HOP_REMOTE_PROXY_JUMP)
+    }
+    if {[info exists env(HOP_REMOTE_EXTRA_OPTIONS)] && $env(HOP_REMOTE_EXTRA_OPTIONS) ne ""} {
+        foreach opt [split $env(HOP_REMOTE_EXTRA_OPTIONS) "\n"] {
+            if {$opt ne ""} {
+                lappend args -o $opt
+            }
+        }
+    }
     lappend args $target $command
     spawn {*}$args
 }

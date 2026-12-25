@@ -39,7 +39,7 @@ delete_script_execute() {
     if [ "$rc" -eq 0 ]; then
         log_success "Deleted stored credential: service ${KEYRING_SERVICE_PREFIX}${name}"
     elif [ "$rc" -eq 2 ]; then
-        echo "  No stored credential for this script (legacy inline-password scripts need no cleanup)"
+        echo "  No stored credential for this script (key, agent, and legacy scripts need none)"
     else
         DELETE_ERROR="Script file deleted, but keyring cleanup failed: ${KEYRING_DELETE_OUTPUT}"
         return 1

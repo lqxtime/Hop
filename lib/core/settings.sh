@@ -11,9 +11,9 @@ if [[ -n "${HOP_SETTINGS_LOADED:-}" ]]; then
 fi
 readonly HOP_SETTINGS_LOADED=1
 
-SETTING_KEYS=(status_parallel probe_timeout monitor_interval warn_pct crit_pct ai_provider ai_endpoint ai_model)
-SETTING_ENV_NAMES=(HOP_STATUS_PARALLEL HOP_REMOTE_TIMEOUT HOP_MONITOR_INTERVAL HOP_STATUS_WARN_PCT HOP_STATUS_CRIT_PCT HOP_AI_PROVIDER HOP_AI_ENDPOINT HOP_AI_MODEL)
-SETTING_DEFAULTS=(8 8 5 70 85 "" "" "")
+SETTING_KEYS=(status_parallel probe_timeout monitor_interval warn_pct crit_pct ai_provider ai_endpoint ai_model record_sessions log_retention_days log_max_mb alert_command)
+SETTING_ENV_NAMES=(HOP_STATUS_PARALLEL HOP_REMOTE_TIMEOUT HOP_MONITOR_INTERVAL HOP_STATUS_WARN_PCT HOP_STATUS_CRIT_PCT HOP_AI_PROVIDER HOP_AI_ENDPOINT HOP_AI_MODEL HOP_RECORD_SESSIONS HOP_LOG_RETENTION_DAYS HOP_LOG_MAX_MB HOP_ALERT_COMMAND)
+SETTING_DEFAULTS=(8 8 5 70 85 "" "" "" on 0 0 "")
 SETTING_VALUES=()
 SETTING_SOURCES=()
 SETTING_ERROR=""
@@ -109,6 +109,40 @@ settings_validate_value() {
                 return 1
             fi
             return 0
+            ;;
+        record_sessions)
+            case "$value" in
+                on | off) return 0 ;;
+                *)
+                    SETTING_ERROR="record_sessions: enter on or off"
+                    return 1
+                    ;;
+            esac
+            ;;
+        log_retention_days)
+            if ! [[ "$value" =~ ^(0|[1-9][0-9]*)$ ]] || [ "${#value}" -gt 4 ] || [ "$value" -gt 3650 ]; then
+                SETTING_ERROR="log_retention_days: enter a whole number from 0 to 3650 (0 keeps logs forever)"
+                return 1
+            fi
+            ;;
+        log_max_mb)
+            if ! [[ "$value" =~ ^(0|[1-9][0-9]*)$ ]] || [ "${#value}" -gt 7 ] || [ "$value" -gt 1048576 ]; then
+                SETTING_ERROR="log_max_mb: enter a whole number from 0 to 1048576 (0 keeps logs unbounded)"
+                return 1
+            fi
+            ;;
+        alert_command)
+            if [ -z "$value" ]; then
+                return 0
+            fi
+            if [[ "$value" == *$'\n'* || "$value" == *$'\r'* || "$value" == *[[:cntrl:]]* ]]; then
+                SETTING_ERROR="alert_command: must be a single line without control characters"
+                return 1
+            fi
+            if [ "${#value}" -gt 512 ]; then
+                SETTING_ERROR="alert_command: keep the command at 512 characters or fewer"
+                return 1
+            fi
             ;;
         *)
             SETTING_ERROR="Unknown setting: ${key}"
