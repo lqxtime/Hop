@@ -23,34 +23,50 @@ EOF
 
 show_help() {
     show_brand_banner
-    echo "Usage: hop <command> [options]"
-    echo ""
-    echo "Manage ~/.ssh/scripts/ssh-<name> connection scripts. Passwords are stored in the system keyring (macOS Keychain; Linux Secret Service via secret-tool)."
-    echo ""
-    echo "Commands:"
-    echo "  (no arguments)                  Open the interactive menu"
-    echo "  create <name> <user> <host> [comment]  Create a connection script with optional note"
-    echo "  list                            List scripts and connect interactively (alias: ls)"
-    echo "  edit <index|name>               Edit a script in \$EDITOR (default: nano)"
-    echo "  delete <index|name>             Delete a script and its stored credential (aliases: rm, del)"
-    echo "  comment <index|name> [text]     Show or set a script description (alias: note)"
-    echo "  backup                          Back up all scripts (alias: bak)"
-    echo "  restore <backup-dir>            Restore scripts from a backup"
-    echo "  completion <bash|zsh|fish>      Print shell completion script"
-    echo "  help [command]                  Show help"
-    echo ""
-    echo "Options:"
-    echo "  -h, --help                      Show help"
-    echo "  -V, --version                   Show version"
-    echo ""
-    echo "Examples:"
-    echo "  hop create myserver user 192.168.1.100"
-    echo "  hop list"
-    echo "  hop edit aliyun"
-    echo "  hop delete 1"
-    echo "  hop backup"
-    echo "  hop completion zsh"
-    echo ""
+    printf '%sUsage:%s hop <command> [options]\n' "$BOLD" "$NC"
+    printf '\n'
+    printf 'Manage ~/.ssh/scripts/ssh-<name> connection scripts. Passwords are stored\n'
+    printf 'in the system keyring (macOS Keychain; Linux Secret Service via secret-tool).\n'
+    printf '\n'
+
+    visual_section_heading "$VISUAL_DOT" "Connections"
+    printf '  %-51s  %s\n' "create <name> <user> <host> [comment] [--port N]" "Create a connection script"
+    printf '  %-51s  %s\n' "list" "List scripts and connect (alias: ls)"
+    printf '  %-51s  %s\n' "edit <index|name>" "Edit a connection script in \$EDITOR"
+    printf '  %-51s  %s\n' "delete <index|name>" "Delete a script and its credential"
+    printf '  %-51s  %s\n' "comment <index|name> [text]" "Show or set a script description"
+    printf '\n'
+
+    visual_section_heading "$VISUAL_DOT" "Monitoring"
+    printf '  %-51s  %s\n' "status [--json] [name|index]" "Show server health dashboard"
+    printf '  %-51s  %s\n' "monitor [--interval N] [name]" "Open the live server monitor"
+    printf '  %-51s  %s\n' "doctor" "Check environment, keyring, settings"
+    printf '\n'
+
+    visual_section_heading "$VISUAL_DOT" "Workspace"
+    printf '  %-51s  %s\n' "(no arguments)" "Open the interactive menu"
+    printf '  %s\n' "(Link / Add / Monitor / Edit / Settings)"
+    printf '  %-51s  %s\n' "settings [set <key> <value>|reset]" "Show or update persistent settings"
+    printf '  %-51s  %s\n' "ai <create|plan|diagnose|status|key>" "Draft connections or diagnose a host"
+    printf '  %-51s  %s\n' "backup" "Back up all scripts (alias: bak)"
+    printf '  %-51s  %s\n' "restore <backup-dir>" "Restore scripts from a backup"
+    printf '  %-51s  %s\n' "completion <bash|zsh|fish>" "Print shell completion script"
+    printf '  %-51s  %s\n' "help [command]" "Show help for a command"
+    printf '\n'
+
+    visual_section_heading "$VISUAL_DOT" "Options"
+    printf '  %-51s  %s\n' "-h, --help" "Show help"
+    printf '  %-51s  %s\n' "-V, --version" "Show version"
+    printf '\n'
+
+    visual_section_heading "$VISUAL_DOT" "Examples"
+    printf '  hop create myserver user 192.168.1.100\n'
+    printf '  hop monitor\n'
+    printf '  hop settings set status_parallel 4\n'
+    printf '  hop ai plan "A100 at 10.1.4.103, user root, name a100"\n'
+    printf '  hop edit aliyun\n'
+    printf '  hop completion zsh\n'
+    printf '\n'
 }
 
 # Usage page for one subcommand; the per-command help functions live in
@@ -63,6 +79,11 @@ show_command_help() {
         edit | vi | nano) show_edit_help ;;
         delete | rm | del) show_delete_help ;;
         comment | note) show_comment_help ;;
+        status) show_status_help ;;
+        monitor) show_monitor_help ;;
+        doctor) show_doctor_help ;;
+        settings) show_settings_help ;;
+        ai) show_ai_help ;;
         backup | bak) show_backup_help ;;
         restore) show_restore_help ;;
         completion) show_completion_help ;;

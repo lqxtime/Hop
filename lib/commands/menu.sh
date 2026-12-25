@@ -5,117 +5,119 @@
 set -euo pipefail
 
 show_menu_banner() {
-    cat << EOF
-${GREEN} _${NC}
-${GREEN}| |__   ___  _ __${NC}
-${GREEN}| '_ \ / _ \| '_ \\${NC}    ${BLUE}github.com/lqxtime/hop${NC}
-${GREEN}| | | | (_) | |_) |${NC}   ${GREEN}${HOP_TAGLINE}${NC}
-${GREEN}|_| |_|\___/| .__/${NC}    ${GRAY}v${HOP_VERSION}${NC}
-${GREEN}            |_|${NC}
-
-EOF
-}
-
-# Read one key press and print a token: UP, DOWN, TOP, BOTTOM, ENTER, MORE,
-# QUIT, CHAR:<c> or OTHER. Bash 3.2 rejects fractional read timeouts,
-# so the escape-sequence tail waits a full second.
-read_key() {
-    local key="" rest="" sequence="" read_status=0
-
-    if IFS= read -r -s -n 1 key; then
-        read_status=0
-    else
-        read_status=$?
+    local term_width budget
+    term_width=$(visual_term_width)
+    budget=$((term_width - 1))
+    if [ "$budget" -lt 1 ]; then
+        budget=1
     fi
-    [[ $read_status -ne 0 ]] && {
-        echo "QUIT"
-        return 0
-    }
 
-    if [[ "$key" == $'\x1b' ]]; then
-        if ! IFS= read -r -s -n 1 -t 1 rest 2> /dev/null; then
-            echo "QUIT"
-            return 0
+    local -a logo_plain=(
+        " _"
+        "| |__   ___  _ __"
+        "| '_ \\ / _ \\| '_ \\"
+        "| | | | (_) | |_) |"
+        "|_| |_|\\___/| .__/"
+        "            |_|"
+    )
+    local github="github.com/lqxtime/hop"
+    local tagline="$HOP_TAGLINE"
+    local version="v${HOP_VERSION}"
+    local -a right_plain=("" "$github" "$tagline" "$version" "" "")
+    local -a right_colored=("" "${BLUE}${github}${NC}" "$tagline" "${GRAY}${version}${NC}" "" "")
+
+    local logo_width=0 line i right_width=0
+    for line in "${logo_plain[@]}"; do
+        if [ "${#line}" -gt "$logo_width" ]; then
+            logo_width=${#line}
         fi
-        if [[ "$rest" == "[" || "$rest" == "O" ]]; then
-            if ! IFS= read -r -s -n 1 -t 1 sequence 2> /dev/null; then
-                echo "OTHER"
-                return 0
+    done
+    for line in "${right_plain[@]}"; do
+        if [ "${#line}" -gt "$right_width" ]; then
+            right_width=${#line}
+        fi
+    done
+
+    local show_right=0
+    if [ $((logo_width + 6 + right_width)) -le "$budget" ]; then
+        show_right=1
+    fi
+    i=0
+    for line in "${logo_plain[@]}"; do
+        if [ "$show_right" -eq 1 ]; then
+            printf '%s%s%s' "$HOP_CLEAR" "$GREEN" "$line"
+            printf '%s%s' "$NC" "$(printf '%*s' $((logo_width - ${#line} + 3)) '')"
+            printf '%s%s%s' "$GRAY" "│" "$NC"
+            if [ -n "${right_plain[$i]}" ]; then
+                printf '  %s%s%s' "${right_colored[$i]}" "" "$NC"
             fi
-            case "$sequence" in
-                A) echo "UP" ;;
-                B) echo "DOWN" ;;
-                H) echo "TOP" ;;
-                F) echo "BOTTOM" ;;
-                *) echo "OTHER" ;;
-            esac
+            printf '\n'
         else
-            echo "OTHER"
+            local fitted
+            fitted=$(visual_fit_text "$line" "$budget")
+            printf '%s%s%s%s\n' "$HOP_CLEAR" "$GREEN" "$fitted" "$NC"
         fi
-        return 0
-    fi
-
-    case "$key" in
-        $'\n' | $'\r' | '') echo "ENTER" ;;
-        j | J) echo "DOWN" ;;
-        k | K) echo "UP" ;;
-        m | M) echo "MORE" ;;
-        q | Q | $'\x03') echo "QUIT" ;;
-        [[:print:]]) echo "CHAR:$key" ;;
-        *) echo "OTHER" ;;
-    esac
+        i=$((i + 1))
+    done
+    printf '%s\n' "$HOP_CLEAR"
 }
 
-# Format one numbered menu row: selected rows get a cyan arrow prefix.
+# Format one numbered menu row: selected rows get a cyan caret and accent.
 show_menu_row() {
     local number=$1
     local name=$2
     local description=$3
     local selected=$4
+    local term_width budget desc_display marker number_text name_color desc_color name_display
+    term_width=$(visual_term_width)
+    budget=$((term_width - 1))
+    if [ "$budget" -lt 1 ]; then
+        budget=1
+    fi
+    desc_display=$(visual_fit_text "$description" "$((budget - 17))")
+    name_display=$(printf '%-10s' "$name")
 
     if [[ "$selected" == "$number" ]]; then
-        printf '\r\033[2K%s%s %d. %-10s%s  %s\n' "$CYAN" "$ICON_ARROW" "$number" "$name" "$NC" "$description"
+        marker="${CYAN}${VISUAL_CARET}${NC} "
+        number_text="${CYAN}${number}.${NC}"
+        name_color="${BOLD}${CYAN}"
+        desc_color=""
     else
-        printf '\r\033[2K  %d. %-10s  %s\n' "$number" "$name" "$description"
+        marker="  "
+        number_text="${GRAY}${number}.${NC}"
+        name_color="${BOLD}"
+        desc_color="$GRAY"
     fi
-}
-
-# Print one script picker row with host and comment metadata.
-# Usage: show_script_picker_row <number> <name> <selected> <name_width>
-show_script_picker_row() {
-    local number=$1
-    local name=$2
-    local selected=$3
-    local name_width=$4
-    local label="ssh-${name}"
-    local summary
-    summary=$(script_summary "${SCRIPTS_DIR}/${label}")
-
-    if [ "$selected" = "$number" ]; then
-        printf '\r\033[2K%s%s %d. %-*s%s  %s\n' "$CYAN" "$ICON_ARROW" "$number" "$name_width" "$label" "$NC" "$summary"
-    else
-        printf '\r\033[2K  %d. %-*s  %s\n' "$number" "$name_width" "$label" "$summary"
-    fi
+    printf '%s%s%s %s%s  %s%s%s\n' "$HOP_CLEAR" "$marker" "$number_text" \
+        "$name_color" "$name_display" "$desc_color" "$desc_display" "$NC"
 }
 
 show_main_menu() {
     local selected=$1
-    local line
+    local line term_width budget footer
+
+    term_width=$(visual_term_width)
+    budget=$((term_width - 1))
+    if [ "$budget" -lt 1 ]; then
+        budget=1
+    fi
 
     printf '\033[H'
-    show_menu_banner | while IFS= read -r line || [[ -n "$line" ]]; do
-        printf '\r\033[2K%s\n' "$line"
-    done
+    show_menu_banner
 
-    printf '\r\033[2K\n'
-    show_menu_row 1 "Create" "Create a new connection script" "$selected"
-    show_menu_row 2 "List" "List scripts and connect" "$selected"
-    show_menu_row 3 "Edit" "Edit a script" "$selected"
-    show_menu_row 4 "Delete" "Delete a script and its stored credential" "$selected"
-    printf '\r\033[2K\n'
+    show_menu_row 1 "Link" "Connect to a saved server" "$selected"
+    show_menu_row 2 "Add" "Add a server with SSH settings" "$selected"
+    show_menu_row 3 "Monitor" "Live server status dashboard" "$selected"
+    show_menu_row 4 "Edit" "Edit or remove a saved server" "$selected"
+    show_menu_row 5 "Settings" "Configure monitoring, AI, and thresholds" "$selected"
+    printf '%s\n' "$HOP_CLEAR"
     if [[ -t 0 ]]; then
-        printf '\r\033[2K%s\n' "${GRAY}↑↓  |  Enter  |  M More  |  Q Quit${NC}"
-        printf '\r\033[2K\n'
+        footer="↑↓ Move · Enter Select · M Help · Esc Quit"
+        if [ "${#footer}" -gt "$budget" ]; then
+            footer="↑↓ · Enter · M · Esc Quit"
+        fi
+        footer=$(visual_fit_text "$footer" "$budget")
+        printf '%s%s%s%s\n' "$HOP_CLEAR" "$GRAY" "$footer" "$NC"
     fi
     printf '\033[J'
 }
@@ -129,89 +131,11 @@ menu_select_script() {
         log_warning "No SSH scripts found (directory: ${SCRIPTS_DIR})"
         return 1
     fi
-
-    local selected=1 key i choice
-    local name_width
-    name_width=$(script_label_width)
-    while true; do
-        printf '\033[H'
-        printf '\r\033[2K\n'
-        printf '\r\033[2K%s\n' "${BLUE}SSH Scripts (${total})${NC}"
-        printf '\r\033[2K\n'
-        for i in "${!SCRIPT_NAMES[@]}"; do
-            show_script_picker_row "$((i + 1))" "${SCRIPT_NAMES[$i]}" "$selected" "$name_width"
-        done
-        printf '\r\033[2K\n'
-        printf '\r\033[2K%s\n' "${GRAY}↑↓  |  Enter  |  Q Back${NC}"
-        printf '\033[J'
-
-        key=$(read_key)
-        case "$key" in
-            UP)
-                if [ "$selected" -gt 1 ]; then
-                    selected=$((selected - 1))
-                fi
-                ;;
-            DOWN)
-                if [ "$selected" -lt "$total" ]; then
-                    selected=$((selected + 1))
-                fi
-                ;;
-            TOP) selected=1 ;;
-            BOTTOM) selected=$total ;;
-            ENTER)
-                MENU_SELECTED_NAME=${SCRIPT_NAMES[$((selected - 1))]}
-                return 0
-                ;;
-            CHAR:*)
-                choice=${key#CHAR:}
-                if [[ "$choice" =~ ^[0-9]+$ ]] && [ "$choice" -ge 1 ] && [ "$choice" -le "$total" ]; then
-                    MENU_SELECTED_NAME=${SCRIPT_NAMES[$((choice - 1))]}
-                    return 0
-                fi
-                ;;
-            QUIT) return 1 ;;
-        esac
-    done
-}
-
-# Prompt for the create fields, then hand off to create_script.
-menu_create_flow() {
-    local name="" user="" server="" comment=""
-
-    printf '\n'
-    log_info "Create SSH Script"
-    printf '\n'
-
-    if ! read -r -p "Script name: " name; then
+    if ! script_picker_run "Select"; then
         return 1
     fi
-    is_valid_name "$name" || {
-        log_error "Invalid script name: ${name} (must start with a letter or digit; only letters, digits, . _ - allowed)"
-        return 1
-    }
-
-    if ! read -r -p "User: " user; then
-        return 1
-    fi
-    is_valid_user "$user" || {
-        log_error "Invalid user name: ${user} (only letters, digits, . _ - allowed)"
-        return 1
-    }
-
-    if ! read -r -p "Host: " server; then
-        return 1
-    fi
-    is_valid_host "$server" || {
-        log_error "Invalid host: ${server} (hostname or IPv4 only, must not start with -)"
-        return 1
-    }
-
-    if ! read -r -p "Comment (optional): " comment; then
-        return 1
-    fi
-
-    create_script "$name" "$user" "$server" "$comment"
+    MENU_SELECTED_NAME=$PICKER_SELECTED_NAME
+    return 0
 }
 
 interactive_main_menu() {
@@ -222,7 +146,12 @@ interactive_main_menu() {
     local current_option=1
     local first_draw=true
 
+    if [[ -t 1 ]]; then
+        visual_scroll_past_prompt_marks
+    fi
+
     _hop_menu_restore_terminal() {
+        trap - WINCH
         if [[ -n "$original_stty" ]]; then
             stty "$original_stty" 2> /dev/null || true
         fi
@@ -253,44 +182,82 @@ interactive_main_menu() {
         case "$choice" in
             1)
                 _hop_menu_begin_command
-                menu_create_flow || rc=$?
-                _hop_menu_exit "$rc"
+                list_scripts || rc=$?
+                if [ "$rc" -ne 0 ]; then
+                    _hop_menu_exit "$rc"
+                fi
+                return 0
                 ;;
             2)
                 _hop_menu_begin_command
-                list_scripts
-                _hop_menu_exit 0
+                menu_add_flow || rc=$?
+                if [ "$rc" -eq 2 ]; then
+                    return 0
+                fi
+                _hop_menu_exit "$rc"
                 ;;
             3)
-                if menu_select_script; then
-                    _hop_menu_begin_command
-                    edit_script "$MENU_SELECTED_NAME" || rc=$?
+                _hop_menu_begin_command
+                monitor_scripts || rc=$?
+                if [ "$rc" -ne 0 ]; then
                     _hop_menu_exit "$rc"
                 fi
+                return 0
                 ;;
             4)
                 if menu_select_script; then
                     _hop_menu_begin_command
-                    delete_script "$MENU_SELECTED_NAME" || rc=$?
+                    menu_edit_flow "$MENU_SELECTED_NAME" || rc=$?
+                    if [ "$rc" -eq 2 ]; then
+                        return 0
+                    fi
                     _hop_menu_exit "$rc"
                 fi
+                return 0
+                ;;
+            5)
+                _hop_menu_begin_command
+                menu_settings_flow || rc=$?
+                if [ "$rc" -eq 2 ]; then
+                    return 0
+                fi
+                if [ "$rc" -ne 0 ]; then
+                    _hop_menu_exit "$rc"
+                fi
+                return 0
                 ;;
         esac
     }
 
-    trap _hop_menu_interrupt INT TERM
-    if [[ -t 1 ]]; then
-        printf '\033[?25l'
-    fi
-
+    local last_term_width current_term_width
+    last_term_width=$(visual_term_width)
+    HOP_MENU_RESIZE_PENDING=0
     while true; do
+        trap _hop_menu_interrupt INT TERM
+        trap 'HOP_MENU_RESIZE_PENDING=1' WINCH
         if [[ "$first_draw" == "true" ]]; then
+            if [[ -t 1 ]]; then
+                printf '\033[?25l'
+            fi
             show_main_menu "$current_option"
             first_draw=false
+            last_term_width=$(visual_term_width)
         fi
 
         local key
-        key=$(read_key)
+        key=$(read_key 1)
+        current_term_width=$(visual_term_width)
+        if [ "${HOP_MENU_RESIZE_PENDING:-0}" -eq 1 ] || [ "$current_term_width" != "$last_term_width" ]; then
+            HOP_MENU_RESIZE_PENDING=0
+            last_term_width=$current_term_width
+            printf '\033[2J\033[H'
+            show_main_menu "$current_option"
+            if [ "$key" = "TIMEOUT" ]; then
+                continue
+            fi
+        elif [ "$key" = "TIMEOUT" ]; then
+            continue
+        fi
         first_draw=true
 
         case "$key" in
@@ -300,14 +267,14 @@ interactive_main_menu() {
                 fi
                 ;;
             DOWN)
-                if [ "$current_option" -lt 4 ]; then
+                if [ "$current_option" -lt 5 ]; then
                     current_option=$((current_option + 1))
                 fi
                 ;;
             TOP) current_option=1 ;;
-            BOTTOM) current_option=4 ;;
+            BOTTOM) current_option=5 ;;
             ENTER) _hop_menu_launch "$current_option" ;;
-            CHAR:1 | CHAR:2 | CHAR:3 | CHAR:4)
+            CHAR:1 | CHAR:2 | CHAR:3 | CHAR:4 | CHAR:5)
                 _hop_menu_launch "${key#CHAR:}"
                 ;;
             MORE)
@@ -315,7 +282,7 @@ interactive_main_menu() {
                 show_help
                 _hop_menu_exit 0
                 ;;
-            QUIT) _hop_menu_exit 0 ;;
+            ESC | QUIT) _hop_menu_exit 0 ;;
         esac
     done
 }

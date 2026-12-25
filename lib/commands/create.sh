@@ -6,7 +6,7 @@ set -euo pipefail
 
 show_create_help() {
     cat << 'EOF'
-Usage: hop create <name> <user> <host> [comment]
+Usage: hop create <name> <user> <host> [comment] [--port N]
 
 Create a new SSH connection script. The password is entered interactively
 and stored in the system keyring (macOS Keychain or Linux Secret Service)
@@ -14,6 +14,7 @@ under service hop:<name>. The optional comment is shown in script pickers
 next to the target host.
 
 Options:
+  -p, --port N     SSH port (default: 22)
   -h, --help       Show this help
 EOF
 }
@@ -26,7 +27,8 @@ write_script() {
     local name=$2
     local user=$3
     local server=$4
-    local comment=$5
+    local port=$5
+    local comment=$6
     local lookup_command
     lookup_command=$(keyring_expect_lookup)
     local comment_line=""
@@ -50,7 +52,7 @@ if {\$password eq ""} {
     puts stderr "ssh-${name}: system keyring credential is empty (service \$service); regenerate it with hop create"
     exit 1
 }
-spawn /usr/bin/ssh ${user}@${server}
+spawn /usr/bin/ssh -p ${port} ${user}@${server}
 expect {
     "*Host key verification failed*" {
         puts stderr "ssh-${name}: host key verification failed (known_hosts does not match this server)"
@@ -94,23 +96,157 @@ exit \$code
 EOF
 }
 
+# Validate and install a connection script. The store function is called as
+# "<store_fn> <name> [store args...]" after the temp script is written and
+# before it replaces the live file. Returns 0 on success; on failure leaves
+# the live script untouched, sets CREATE_ERROR, and returns 1.
+# rollback_credential=1 deletes a freshly stored credential if the final move
+# fails (create); updates pass 0 so an existing credential is never removed.
+create_script_apply() {
+    local name=$1 user=$2 server=$3 port=$4 comment=$5 store_fn=$6 rollback_credential=$7
+    shift 7
+    CREATE_ERROR=""
+
+    if ! is_valid_name "$name"; then
+        CREATE_ERROR="Invalid script name: ${name} (must start with a letter or digit; only letters, digits, . _ - allowed)"
+        return 1
+    fi
+    if ! is_valid_user "$user"; then
+        CREATE_ERROR="Invalid user name: ${user} (only letters, digits, . _ - allowed)"
+        return 1
+    fi
+    if ! is_valid_host "$server"; then
+        CREATE_ERROR="Invalid host: ${server} (hostname or IPv4 only, must not start with -)"
+        return 1
+    fi
+    if ! is_valid_port "$port"; then
+        CREATE_ERROR="Invalid port: ${port} (expected 1-65535)"
+        return 1
+    fi
+    if [[ "$comment" == *$'\n'* || "$comment" == *$'\r'* ]]; then
+        CREATE_ERROR="Comment must be a single line"
+        return 1
+    fi
+    port=$((10#$port))
+    if [ -z "${USER:-}" ]; then
+        CREATE_ERROR="USER is not set; cannot determine the keyring account"
+        return 1
+    fi
+    if ! keyring_available; then
+        CREATE_ERROR="$(keyring_missing_hint)"
+        return 1
+    fi
+    if [ ! -x "$EXPECT_BIN" ]; then
+        local expect_hint="brew install expect"
+        if [ "$HOP_OS" = "linux" ]; then
+            expect_hint="apt install expect"
+        fi
+        CREATE_ERROR="${EXPECT_BIN} not found: install expect first (e.g. ${expect_hint})"
+        return 1
+    fi
+
+    ensure_scripts_dir
+
+    local tmp_file=''
+    if ! tmp_file=$(mktemp "${SCRIPTS_DIR}/.ssh-${name}.tmp.XXXXXX"); then
+        CREATE_ERROR="Failed to create a temp file in ${SCRIPTS_DIR}"
+        return 1
+    fi
+    HOP_TEMP_FILES+=("$tmp_file")
+
+    if ! write_script "$tmp_file" "$name" "$user" "$server" "$port" "$comment"; then
+        rm -f -- "$tmp_file"
+        CREATE_ERROR="Failed to write temp script: ${tmp_file}"
+        return 1
+    fi
+    if ! chmod 700 "$tmp_file"; then
+        rm -f -- "$tmp_file"
+        CREATE_ERROR="Failed to set script permissions; ssh-${name} was not changed"
+        return 1
+    fi
+    KEYRING_STORE_OUTPUT=""
+    if ! "$store_fn" "$name" "$@"; then
+        rm -f -- "$tmp_file"
+        CREATE_ERROR="Failed to store the password in the system keyring; ssh-${name} was not changed"
+        if [ -n "${KEYRING_STORE_OUTPUT:-}" ]; then
+            CREATE_ERROR="${CREATE_ERROR} (${KEYRING_STORE_OUTPUT})"
+        fi
+        return 1
+    fi
+
+    local script_file="${SCRIPTS_DIR}/ssh-${name}"
+    if ! mv -f -- "$tmp_file" "$script_file"; then
+        rm -f -- "$tmp_file"
+        if [ "$rollback_credential" = "1" ]; then
+            local rollback_rc=0
+            keyring_delete "$name" > /dev/null 2>&1 || rollback_rc=$?
+            if [ "$rollback_rc" -eq 1 ]; then
+                log_warning "Warning: failed to roll back the keyring item; delete service ${KEYRING_SERVICE_PREFIX}${name} manually"
+            fi
+        fi
+        CREATE_ERROR="Failed to install script: ${script_file}"
+        return 1
+    fi
+    return 0
+}
+
+# Create a script from the interactive server form, which has already
+# collected the password inline.
+create_script_with_password() {
+    local name=$1 user=$2 server=$3 port=$4 comment=$5 password=$6
+    if ! create_script_apply "$name" "$user" "$server" "$port" "$comment" keyring_store_password 1 "$password"; then
+        return 1
+    fi
+    log_success "Created script: ${SCRIPTS_DIR}/ssh-${name}"
+    echo "  Run: ssh-${name} (password saved in the system keyring under service ${KEYRING_SERVICE_PREFIX}${name})"
+    return 0
+}
+
 create_script() {
     if [[ "${1:-}" == "-h" || "${1:-}" == "--help" ]]; then
         show_create_help
         return 0
     fi
-    if [ $# -lt 3 ] || [ $# -gt 4 ]; then
-        die "Usage: hop create <name> <user> <host> [comment] (the password is prompted and saved in the system keyring)"
+
+    local port="22" positional=() arg
+    while [ $# -gt 0 ]; do
+        arg=$1
+        case "$arg" in
+            -p | --port)
+                if [ $# -lt 2 ]; then
+                    die "--port requires a value (run 'hop create --help')"
+                fi
+                port=$2
+                shift
+                ;;
+            --port=*)
+                port=${arg#--port=}
+                ;;
+            -*)
+                die "Unknown option for create: ${arg} (run 'hop create --help')"
+                ;;
+            *)
+                positional+=("$arg")
+                ;;
+        esac
+        shift
+    done
+    if [ "${#positional[@]}" -lt 3 ] || [ "${#positional[@]}" -gt 4 ]; then
+        die "Usage: hop create <name> <user> <host> [comment] [--port N] (the password is prompted and saved in the system keyring)"
     fi
 
-    local name=$1
-    local user=$2
-    local server=$3
-    local comment="${4:-}"
+    local name=${positional[0]}
+    local user=${positional[1]}
+    local server=${positional[2]}
+    local comment=""
+    if [ "${#positional[@]}" -eq 4 ]; then
+        comment=${positional[3]}
+    fi
 
     is_valid_name "$name" || die "Invalid script name: ${name} (must start with a letter or digit; only letters, digits, . _ - allowed)"
     is_valid_user "$user" || die "Invalid user name: ${user} (only letters, digits, . _ - allowed)"
     is_valid_host "$server" || die "Invalid host: ${server} (hostname or IPv4 only, must not start with -)"
+    is_valid_port "$port" || die "Invalid port: ${port} (expected 1-65535)"
     if [[ "$comment" == *$'\n'* || "$comment" == *$'\r'* ]]; then
         die "Comment must be a single line"
     fi
@@ -140,37 +276,8 @@ create_script() {
         fi
     fi
 
-    # Write to a temp file and atomically replace only after the credential
-    # entry is stored, so a failure never leaves a half-made script behind.
-    local tmp_file=''
-    if ! tmp_file=$(mktemp "${SCRIPTS_DIR}/.ssh-${name}.tmp.XXXXXX"); then
-        die "Failed to create a temp file in ${SCRIPTS_DIR}"
-    fi
-    HOP_TEMP_FILES+=("$tmp_file")
-
-    if ! write_script "$tmp_file" "$name" "$user" "$server" "$comment"; then
-        rm -f -- "$tmp_file"
-        die "Failed to write temp script: ${tmp_file}"
-    fi
-
-    if ! chmod 700 "$tmp_file"; then
-        rm -f -- "$tmp_file"
-        die "Failed to set script permissions; script ssh-${name} was not created"
-    fi
-
-    if ! keyring_store_interactive "$name"; then
-        rm -f -- "$tmp_file"
-        die "Failed to store the password in the system keyring; script ssh-${name} was not created"
-    fi
-
-    if ! mv -f -- "$tmp_file" "$script_file"; then
-        rm -f -- "$tmp_file"
-        local rollback_rc=0
-        keyring_delete "$name" > /dev/null 2>&1 || rollback_rc=$?
-        if [ "$rollback_rc" -eq 1 ]; then
-            log_warning "Warning: failed to roll back the keyring item; delete service ${KEYRING_SERVICE_PREFIX}${name} manually"
-        fi
-        die "Failed to install script: ${script_file}"
+    if ! create_script_apply "$name" "$user" "$server" "$port" "$comment" keyring_store_interactive 1; then
+        die "$CREATE_ERROR"
     fi
 
     log_success "Created script: ${script_file}"

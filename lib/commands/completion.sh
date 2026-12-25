@@ -24,7 +24,7 @@ print_bash_completion() {
 _hop_completion() {
     local cur commands scripts file name
     cur="${COMP_WORDS[COMP_CWORD]}"
-    commands="create list ls edit vi nano delete rm del comment note backup bak restore help version completion"
+    commands="create list ls edit vi nano delete rm del comment note status monitor doctor settings ai backup bak restore help version completion"
 
     if [ "$COMP_CWORD" -eq 1 ]; then
         COMPREPLY=($(compgen -W "$commands" -- "$cur"))
@@ -32,7 +32,28 @@ _hop_completion() {
     fi
 
     case "${COMP_WORDS[1]}" in
-        edit | vi | nano | delete | rm | del | comment | note)
+        settings)
+            if [ "$COMP_CWORD" -eq 2 ]; then
+                COMPREPLY=($(compgen -W "show set reset" -- "$cur"))
+            elif [ "$COMP_CWORD" -eq 3 ] && [ "${COMP_WORDS[2]}" = "set" ]; then
+                COMPREPLY=($(compgen -W "status_parallel probe_timeout monitor_interval warn_pct crit_pct" -- "$cur"))
+            fi
+            ;;
+        ai)
+            if [ "$COMP_CWORD" -eq 2 ]; then
+                COMPREPLY=($(compgen -W "create plan diagnose status key" -- "$cur"))
+            elif [ "$COMP_CWORD" -eq 3 ] && [ "${COMP_WORDS[2]}" = "diagnose" ]; then
+                scripts=""
+                for file in "$HOME"/.ssh/scripts/ssh-*; do
+                    [ -f "$file" ] || continue
+                    scripts="$scripts ${file##*/ssh-}"
+                done
+                COMPREPLY=($(compgen -W "$scripts" -- "$cur"))
+            elif [ "$COMP_CWORD" -eq 3 ] && [ "${COMP_WORDS[2]}" = "key" ]; then
+                COMPREPLY=($(compgen -W "set clear status" -- "$cur"))
+            fi
+            ;;
+        edit | vi | nano | delete | rm | del | comment | note | status | monitor)
             if [[ "$cur" == -* ]]; then
                 COMPREPLY=($(compgen -W "--help" -- "$cur"))
                 return 0
@@ -73,6 +94,11 @@ _hop() {
         'edit:Edit a script'
         'delete:Delete a script and its stored credential'
         'comment:Show or set a script description'
+        'status:Show server health dashboard'
+        'monitor:Open the live server monitor'
+        'doctor:Check environment and script health'
+        'settings:Show or update persistent settings'
+        'ai:Draft connections and diagnose hosts with AI'
         'backup:Back up all scripts'
         'restore:Restore from a backup'
         'help:Show help'
@@ -86,8 +112,18 @@ _hop() {
     fi
 
     case "${words[2]}" in
-        edit|vi|nano|delete|rm|del|comment|note)
+        edit|vi|nano|delete|rm|del|comment|note|status|monitor)
             _hop_script_names
+            ;;
+        settings)
+            _values 'action' show set reset
+            ;;
+        ai)
+            if (( CURRENT == 4 )) && [[ "${words[3]}" == "diagnose" ]]; then
+                _hop_script_names
+            else
+                _values 'action' create plan diagnose status key
+            fi
             ;;
         restore)
             _files -/
@@ -111,6 +147,11 @@ complete -c hop -f -n "__fish_use_subcommand" -a list -d 'List scripts and conne
 complete -c hop -f -n "__fish_use_subcommand" -a edit -d 'Edit a script'
 complete -c hop -f -n "__fish_use_subcommand" -a delete -d 'Delete a script and its stored credential'
 complete -c hop -f -n "__fish_use_subcommand" -a comment -d 'Show or set a script description'
+complete -c hop -f -n "__fish_use_subcommand" -a status -d 'Show server health dashboard'
+complete -c hop -f -n "__fish_use_subcommand" -a monitor -d 'Open the live server monitor'
+complete -c hop -f -n "__fish_use_subcommand" -a doctor -d 'Check environment and script health'
+complete -c hop -f -n "__fish_use_subcommand" -a settings -d 'Show or update persistent settings'
+complete -c hop -f -n "__fish_use_subcommand" -a ai -d 'Draft connections and diagnose hosts with AI'
 complete -c hop -f -n "__fish_use_subcommand" -a backup -d 'Back up all scripts'
 complete -c hop -f -n "__fish_use_subcommand" -a restore -d 'Restore from a backup'
 complete -c hop -f -n "__fish_use_subcommand" -a help -d 'Show help'
@@ -129,7 +170,9 @@ function __hop_backup_dirs
     end
 end
 
-complete -c hop -f -n "__fish_seen_subcommand_from edit vi nano delete rm del comment note" -a "(__hop_script_names)"
+complete -c hop -f -n "__fish_seen_subcommand_from edit vi nano delete rm del comment note status monitor" -a "(__hop_script_names)"
+complete -c hop -f -n "__fish_seen_subcommand_from settings" -a "show set reset"
+complete -c hop -f -n "__fish_seen_subcommand_from ai" -a "create plan diagnose status key"
 complete -c hop -f -n "__fish_seen_subcommand_from restore" -a "(__hop_backup_dirs)"
 complete -c hop -f -n "__fish_seen_subcommand_from completion" -a "bash zsh fish"
 EOF

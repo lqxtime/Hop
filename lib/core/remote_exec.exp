@@ -1,0 +1,62 @@
+#!/usr/bin/expect -f
+# hop - non-interactive remote command runner.
+# Reads connection details from environment variables so secrets stay out of
+# argv, then exits with the remote command status or a hop error code.
+
+set timeout [expr {int($env(HOP_REMOTE_TIMEOUT))}]
+set kind $env(HOP_REMOTE_KIND)
+set command $env(HOP_REMOTE_COMMAND)
+unset env(HOP_REMOTE_COMMAND)
+
+set password ""
+if {[info exists env(HOP_REMOTE_PASSWORD)]} {
+    set password $env(HOP_REMOTE_PASSWORD)
+    unset env(HOP_REMOTE_PASSWORD)
+}
+
+log_user 0
+if {$kind eq "script"} {
+    spawn $env(HOP_REMOTE_SCRIPT) $command
+} else {
+    set target "$env(HOP_REMOTE_USER)@$env(HOP_REMOTE_HOST)"
+    set ssh_bin $env(HOP_REMOTE_SSH_BIN)
+    set connect_timeout $env(HOP_REMOTE_TIMEOUT)
+    set args [list $ssh_bin -o ConnectTimeout=$connect_timeout -o NumberOfPasswordPrompts=1 -o StrictHostKeyChecking=yes]
+    if {$env(HOP_REMOTE_PORT) ne ""} {
+        lappend args -p $env(HOP_REMOTE_PORT)
+    }
+    lappend args $target $command
+    spawn {*}$args
+}
+log_user 1
+
+proc finish {} {
+    set wait_result [wait]
+    set code [lindex $wait_result 3]
+    if {![string is integer -strict $code]} {
+        exit 1
+    }
+    exit $code
+}
+
+expect {
+    -nocase -re {remote host identification has changed} { exit 21 }
+    -nocase -re {host key verification failed} { exit 20 }
+    -nocase -re {connection refused|connection timed out|operation timed out|no route to host|could not resolve hostname|network is unreachable} { exit 24 }
+    -nocase -re {connection closed|connection reset by peer|broken pipe|kex_exchange_identification} { exit 24 }
+    -nocase -re {permission denied, please try again|permission denied \([a-z0-9,.-]+\)|too many authentication failures} { exit 22 }
+    -nocase -re {(password|passcode).*:\s*$} {
+        if {$password eq ""} {
+            exit 22
+        }
+        send -- "$password\r"
+        expect {
+            -nocase -re {permission denied, please try again|permission denied \([a-z0-9,.-]+\)|too many authentication failures} { exit 22 }
+            -nocase -re {connection closed|connection reset by peer|broken pipe} { exit 24 }
+            eof { finish }
+            timeout { exit 23 }
+        }
+    }
+    eof { finish }
+    timeout { exit 23 }
+}

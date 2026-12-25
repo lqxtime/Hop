@@ -44,3 +44,35 @@ edit_script() {
     fi
     log_success "Edited: ${script_file}"
 }
+
+# Save fields from the server form. An empty password keeps the existing
+# keyring credential; a legacy inline-password script is migrated to the
+# keyring on the first save. Returns 0 on success; on failure sets
+# UPDATE_ERROR and returns 1.
+update_script_from_form() {
+    local name=$1 user=$2 server=$3 port=$4 comment=$5 password=$6
+    local script_file="${SCRIPTS_DIR}/ssh-${name}"
+    UPDATE_ERROR=""
+
+    local store_fn=":" store_args=()
+    if [ -n "$password" ]; then
+        store_fn="keyring_store_password"
+        store_args=("$password")
+    elif ! grep -q '^# Credential: service hop:' "$script_file"; then
+        local legacy_password=""
+        legacy_password=$(legacy_script_password "$script_file")
+        if [ -z "$legacy_password" ]; then
+            UPDATE_ERROR="ssh-${name} has no stored password to keep; enter a password or edit the script with hop edit ${name}"
+            return 1
+        fi
+        store_fn="keyring_store_password"
+        store_args=("$legacy_password")
+    fi
+
+    if ! create_script_apply "$name" "$user" "$server" "$port" "$comment" "$store_fn" 0 ${store_args[@]+"${store_args[@]}"}; then
+        UPDATE_ERROR=$CREATE_ERROR
+        return 1
+    fi
+    log_success "Updated script: ${script_file}"
+    return 0
+}

@@ -43,6 +43,11 @@ main() {
         edit | vi | nano) edit_script "$@" ;;
         delete | rm | del) delete_script "$@" ;;
         comment | note) comment_script "$@" ;;
+        status) status_script "$@" ;;
+        monitor) monitor_scripts "$@" ;;
+        doctor) doctor_script "$@" ;;
+        settings) settings_script "$@" ;;
+        ai) ai_script "$@" ;;
         backup | bak) backup_scripts "$@" ;;
         restore) restore_backup "$@" ;;
         completion) completion_script "$@" ;;

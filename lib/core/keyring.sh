@@ -18,6 +18,16 @@ keyring_available() {
     esac
 }
 
+# Print the stored password for a script name; returns nonzero when missing.
+keyring_lookup() {
+    local name=$1
+    local service="${KEYRING_SERVICE_PREFIX}${name}"
+    case "$HOP_OS" in
+        macos) "$SECURITY_BIN" find-generic-password -a "$USER" -s "$service" -w ;;
+        linux) "$SECRET_TOOL_BIN" lookup service "$service" username "$USER" ;;
+    esac
+}
+
 # Print the actionable message shown when the keyring backend is missing.
 keyring_missing_hint() {
     case "$HOP_OS" in
@@ -72,6 +82,40 @@ keyring_store_interactive() {
                 return 1
             fi
             password=""
+            ;;
+    esac
+}
+
+# Store a password non-interactively under service hop:<name>. Returns 0 on
+# success; on failure sets KEYRING_STORE_OUTPUT and returns 1. Used by the
+# server form after it already collected the password inline.
+keyring_store_password() {
+    local name=$1
+    local password=$2
+    local service="${KEYRING_SERVICE_PREFIX}${name}"
+    KEYRING_STORE_OUTPUT=""
+    if [ -z "$password" ]; then
+        KEYRING_STORE_OUTPUT="Password is empty"
+        return 1
+    fi
+
+    case "$HOP_OS" in
+        macos)
+            local rc=0
+            KEYRING_STORE_OUTPUT=$("$SECURITY_BIN" add-generic-password -U -a "$USER" -s "$service" -w "$password" 2>&1) || rc=$?
+            if [ "$rc" -ne 0 ]; then
+                KEYRING_STORE_OUTPUT="exit ${rc}: ${KEYRING_STORE_OUTPUT}"
+                return 1
+            fi
+            return 0
+            ;;
+        linux)
+            local rc=0
+            KEYRING_STORE_OUTPUT=$(printf '%s' "$password" | "$SECRET_TOOL_BIN" store --label="hop:${name}" service "$service" username "$USER" 2>&1) || rc=$?
+            if [ "$rc" -ne 0 ]; then
+                return 1
+            fi
+            return 0
             ;;
     esac
 }
