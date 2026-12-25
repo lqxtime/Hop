@@ -105,18 +105,36 @@ interactive_connect_list() {
     local name script_file action rc
     while true; do
         load_script_names
-        if [ "${#SCRIPT_NAMES[@]}" -eq 0 ]; then
-            return 0
-        fi
         PICKER_INIT_QUERY=$initial_query
         PICKER_ACTIONS_ENABLED=1
         PICKER_SORT_MODE=$sort_mode
+        PICKER_ALLOW_EMPTY=1
+        PICKER_SCREEN_TITLE="Connect"
+        PICKER_EMPTY_MESSAGE="No servers yet · press ^K Actions for Quick connect or Add server"
+        PICKER_ITEM_LABEL="servers"
+        PICKER_ITEM_SINGULAR="server"
         if ! script_picker_run "Connect"; then
             return 0
         fi
         name=$PICKER_SELECTED_NAME
         action=$PICKER_ACTION
         rc=0
+        if [ "$action" = "quick" ]; then
+            menu_quick_flow || rc=$?
+            if [ "$rc" -ne 0 ] && [ "$rc" -ne 2 ]; then
+                log_warning "Quick connect failed (exit ${rc})"
+            fi
+            initial_query=""
+            continue
+        fi
+        if [ "$action" = "add" ]; then
+            menu_add_flow || rc=$?
+            if [ "$rc" -ne 0 ] && [ "$rc" -ne 2 ]; then
+                log_warning "Add server failed (exit ${rc})"
+            fi
+            initial_query=""
+            continue
+        fi
         script_file="${SCRIPTS_DIR}/ssh-${name}"
         if [ ! -x "$script_file" ]; then
             log_error "Script is not executable: ${script_file}"
@@ -442,6 +460,13 @@ list_scripts() {
 
     load_script_names
 
+    if [ "$json" -eq 0 ] && [[ -t 0 && -t 1 ]]; then
+        PICKER_INIT_QUERY=$filter
+        LIST_SORT_MODE=$sort_mode
+        interactive_connect_list
+        return 0
+    fi
+
     if [ "${#SCRIPT_NAMES[@]}" -eq 0 ]; then
         echo ""
         log_info "SSH Scripts (0)"
@@ -453,13 +478,6 @@ list_scripts() {
 
     if [ "$json" -eq 1 ]; then
         list_print_json "$filter"
-        return 0
-    fi
-
-    if [[ -t 0 && -t 1 ]]; then
-        PICKER_INIT_QUERY=$filter
-        LIST_SORT_MODE=$sort_mode
-        interactive_connect_list
         return 0
     fi
 

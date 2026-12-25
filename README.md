@@ -22,7 +22,7 @@ An AI-native SSH manager for macOS, Linux, and Windows (WSL).
             |_|
 ```
 
-**hop** keeps connection profiles as plain `~/.ssh/scripts/ssh-<name>` scripts with structured `# hop-*` metadata. Password profiles read credentials from the system keyring through an expect wrapper that asks before accepting unknown host keys; key and agent profiles exec `ssh` directly with no keyring dependency. Import hosts from `~/.ssh/config`, export profiles back to OpenSSH config, and keep everyday connections one keystroke away in a focused Link / Quick / Add / Monitor / Logs / Edit / Tools / Settings menu.
+**hop** keeps connection profiles as plain `~/.ssh/scripts/ssh-<name>` scripts with structured `# hop-*` metadata. Password profiles read credentials from the system keyring through an expect wrapper that asks before accepting unknown host keys; key and agent profiles exec `ssh` directly with no keyring dependency. Import hosts from `~/.ssh/config`, export profiles back to OpenSSH config, and keep everyday connections one keystroke away in a focused Connect / Add / Monitor / Logs / Settings menu.
 
 Once you configure an OpenAI-compatible or Anthropic endpoint, AI is available where it helps: the Add form drafts connection fields from a description, Monitor detail explains a host's probe snapshot with concrete next steps, and `hop ai explain` explains session logs and failed connection tests after showing the bounded context. No provider is assumed, local credentials or passwords are never sent, and remote actions run only when you ask for them.
 
@@ -40,8 +40,8 @@ Once you configure an OpenAI-compatible or Anthropic endpoint, AI is available w
 - **Full lifecycle** — link, add, edit, and remove servers from one menu; delete lives inside the edit screen
 - **Layered, scrollable server form** — `Add` and `Edit` group fields into Server, Authentication, Network, Forwards, Organization, and Advanced sections with arrow-key navigation; long forms scroll to keep the active field visible
 - **Readable server list** — pickers show each script's target host, note, and cached status badge as `host - comment`, with structured sort/group/tag filters and `--json` output; annotate with `hop comment` or `hop create ... [comment]`
-- **Searchable, pinned Link picker** — type or pass `hop list --filter QUERY` to filter by name, host, user, port, proxy jump, note, group, or tags; structured tokens include `tag:`, `group:`, `user:`, `host:`, `port:`, `proxy:`, `auth:`, and `name:`; `/` searches numeric text such as IP addresses; `Tab` pins favorites; recent connections are sorted ahead of the rest
-- **Picker actions** — press `Ctrl+K` in the Link picker for an Actions palette covering Connect, Run command, Open SFTP, Copy ssh command, Test connection, View logs, Key check, Edit profile, Clone profile, Port forwards, Key deploy, and Tunnel controls; direct hotkeys remain (`Ctrl+E` edit, `Ctrl+T` test, `Ctrl+F` forwards, `Ctrl+O` SFTP, `Ctrl+L` logs, `Ctrl+Y` copy)
+- **Searchable, pinned Connect picker** — type or pass `hop list --filter QUERY` to filter by name, host, user, port, proxy jump, note, group, or tags; structured tokens include `tag:`, `group:`, `user:`, `host:`, `port:`, `proxy:`, `auth:`, and `name:`; `/` searches numeric text such as IP addresses; `Tab` pins favorites; recent connections are sorted ahead of the rest
+- **Picker actions** — press `Ctrl+K` in the Connect picker for an Actions palette covering Connect, Run command, Open SFTP, Copy ssh command, Test connection, View logs, Key check, Edit profile, Clone profile, Port forwards, Key deploy, Tunnel controls, Quick connect, and Add new server; direct hotkeys remain (`Ctrl+E` edit, `Ctrl+T` test, `Ctrl+F` forwards, `Ctrl+O` SFTP, `Ctrl+L` logs, `Ctrl+Y` copy)
 - **Quick connect** — `hop quick user@host[:port]` connects once with profile-level validation, identity, `ProxyJump`, forwards, and `ssh -o` options without creating a saved script; recent targets are remembered (`hop quick --history`) and key/agent targets can be promoted to saved profiles (`hop quick --promote INDEX NAME`)
 - **Remote commands** — `hop run <name> -- <command>` runs a command through a saved profile and returns the remote exit status unchanged
 - **Key deployment** — `hop key deploy <name>` installs a public key in the remote `authorized_keys` idempotently; `hop key check <name>` verifies public-key login with strict host-key checking
@@ -53,10 +53,10 @@ Once you configure an OpenAI-compatible or Anthropic endpoint, AI is available w
 - **SFTP / SCP transfers** — `hop sftp <name> [path]` and `hop scp <name> [-r] <src> <dst>` reuse the profile's authentication, identity, `ProxyJump`, and options; password profiles read the keyring and confirm unknown host keys explicitly
 - **Port forwarding manager** — `hop forward <name>` lists saved forwards and adds, removes, or clears LocalForward / RemoteForward / DynamicForward rules while regenerating the profile script
 - **Legacy friendly** — existing inline-password `ssh-*` scripts work with editing, cleanup on delete, and migrate to the keyring on first save
-- **Main menu** — flat numbered rows for Link, Quick, Add, Monitor, Logs, Edit, Tools, Settings with `1`–`8` shortcuts; **Tools** collects Run, Batch, Key deploy, Key check, Clone, Tunnels, Bundles, Doctor, and AI explain in one screen
-- **Focused terminal UX** — numbered main menu, `hop list` connect picker with an action palette, and full-screen operation flows that return to the menu; press Enter on a script to connect directly
+- **Main menu** — flat numbered rows for Connect, Add, Monitor, Logs, Settings with `1`–`5` shortcuts; Connect merges saved servers and one-off quick connections, with an action palette for per-server operations
+- **Focused terminal UX** — numbered main menu, Connect picker with an action palette, and full-screen flows that return to the picker or menu; press Enter on a script to connect directly
 - **Session logs** — every interactive connection opened from hop writes a private connection log (target, timings, exit code) and raw terminal transcript; browse them with `hop logs` (press `/` in the browser to search content and `A` to explain a log with AI), filter by server, exit code, failure, date range, limit, or content (`--grep`), export readable text, prune old logs by age or total size (`--older-than`, `--max-mb`), and prune automatically with `log_retention_days` and `log_max_mb`
-- **Responsive full-screen UI** — the main menu, picker, Add / Edit / Settings forms, monitor, detail and inspect views are sized to the current terminal width, redraw on resize, and truncate or window content instead of wrapping; lists separate rows with width-constrained rules
+- **Responsive full-screen UI** — the main menu, picker, Add / Edit / Settings forms, monitor, log viewer, detail and inspect views are sized to the current terminal width, redraw on resize, and truncate or window content instead of wrapping; forms show section progress and active-field hints, and lists separate rows with width-constrained rules
 - **Mole-style status dashboard** — `hop status` and `hop monitor` use a compact colored header, section headings, flat block bars with dotted tracks, and a responsive single-host detail dashboard with inline section headings, paired vitals rows, a two-column GPU grid, top processes, and network rates; the fleet overview stays one line per server and expands the selected host into live mini-bars
 - **Live dashboard** — refresh every few seconds in `hop monitor`, switch between servers, and connect with one key
 - **Batch read-only inspection** — mark servers with `Space` in the monitor and press `I` to run a concise read-only brief across all marked hosts in parallel
@@ -122,31 +122,17 @@ Run `hop` with no arguments on a terminal to open the interactive menu:
 | | | | (_) | |_) |   │  Smarter SSH, one hop away.
 |_| |_|\___/| .__/    │  v1.7.0
             |_|       │
-▸ 1. Link        Connect to a saved server
-  2. Quick       One-off connection without saving a profile
-  3. Add         Add a server with SSH settings
-  4. Monitor     Live server status dashboard
-  5. Logs        Browse session logs
-  6. Edit        Edit or remove a saved server
-  7. Tools       Keys, tunnels, bundles, doctor, and AI explain
-  8. Settings    Configure monitoring, recording, AI, and thresholds
+▸ 1. Connect     Saved servers, quick connect, and server actions
+  2. Add         Add a server with SSH settings
+  3. Monitor     Live server status dashboard
+  4. Logs        Browse session logs
+  5. Settings    Configure monitoring, recording, AI, and thresholds
 ↑↓ Move · Enter Select · M Help · Esc Quit
 ```
 
-**Quick** connects once to a `user@host[:port]` target or a recent number, without saving a profile; enter `p NUMBER` to promote a key/agent history entry to a saved profile and blank input cancels. **Tools** collects the shared operations in one screen:
+`Connect` opens the server picker with `Enter` to connect, `Ctrl+K` for the Actions palette, and `Ctrl+E` to edit the selected server. The Actions palette keeps per-server commands next to the selected server (`Run command`, `Open SFTP`, `Test connection`, `View logs`, `Key check`, `Edit profile`, `Clone profile`, `Port forwards`, `Key deploy`, `Tunnel controls`) and adds the global actions `Quick connect` and `Add new server`, so the palette opens even when no servers exist yet. `Quick connect` accepts a `user@host[:port]` target or a recent history number without saving a profile; `p NUMBER` promotes a key/agent history entry to a saved profile.
 
-| Tools item | What it opens |
-| --- | --- |
-| `Run` | Pick a server, type one remote command, and read the result |
-| `Batch` | Mark hosts with `Space` (or `A` for all), enter a command and timeout, then confirm the batch |
-| `Key deploy` / `Key check` | Pick a server and optionally provide a key path, then run the key workflow |
-| `Clone` | Pick a source profile and enter a new profile name |
-| `Tunnels` | Full-screen tunnel manager over profiles with saved forwards (`Enter` start/stop, `R` restart, `S` start, `X` stop, `I` status, `L` logs) |
-| `Bundles` | Export or import an encrypted profile archive through prompts |
-| `Doctor` | Run full environment checks or focus one profile |
-| `AI explain` | Explain a session log or a failed connection test |
-
-Operation prompts restore normal terminal input, print command output, and return to the screen you came from; errors from subcommands are shown without closing the menu.
+Shared operations stay available as direct CLI commands (`hop run`, `hop key`, `hop tunnel`, `hop batch`, `hop clone`, `hop bundle`, `hop doctor`, `hop ai explain`, and `hop quick`), while per-server operations are reachable from Connect without a separate Tools menu.
 
 | Key | Action |
 | --- | --- |
@@ -159,27 +145,27 @@ Operation prompts restore normal terminal input, print command output, and retur
 | `Ctrl+D` | Delete the server in the Edit form (press `Y` to confirm) |
 | `Ctrl+R` | Reset defaults in the Settings form |
 | `Esc` | Cancel the form, or go back / quit from the current screen |
-| `1`–`8` | Jump straight to a menu item |
+| `1`–`5` | Jump straight to a menu item |
 | `M` | Show full help |
 
-`Add`, `Edit`, and `Settings` open the same full-screen Mole-style form: solid top and bottom frame rules with dashed section rules in between, open rows, a cyan caret on the active field, and keyboard shortcuts listed at the bottom for the form's actions. `↑`/`↓` moves across fields; the action shortcuts work from any field. The Add and Edit forms are grouped into sections and scroll within the terminal height so the active field stays visible:
+`Add`, `Edit`, and `Settings` open the same full-screen Mole-style form: solid top and bottom frame rules with dashed section rules in between, open rows, a cyan caret on the active field, and keyboard shortcuts listed at the bottom for the form's actions. The title bar shows the current section and field position (`Server · 1/23`), required fields carry a `*` marker, and the bottom info line shows a hint for the active field. `↑`/`↓` moves across fields; the action shortcuts work from any field. The Add and Edit forms are grouped into sections and scroll within the terminal height so the active field stays visible:
 
 ```text
-hop ▸ add server
+hop ▸ add server                                              Server · 1/23
 ──────────────────────────────────────────────────────────────────────────────
 ● Server ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─
   Describe         plain English, then Ctrl+A to draft
-  Name             myserver
-  Host             192.168.1.100
-▸ Port             22▏
-  User             liuqianxi
+  Name *           myserver
+  Host *           192.168.1.100
+  Port *           22
+▸ User *           liuqianxi▏
   Comment          optional note
 
 ● Authentication ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─
-  Auth             password
+  Auth *           password
   Identity file    ~/.ssh/id_ed25519 (key auth)
   Certificate      optional, key auth only
-  Password         stored in the system keyring
+  Password         required for password auth · stored in keyring
 
 ● Network ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─
   ProxyJump        user@bastion:22 (optional)
@@ -188,6 +174,7 @@ hop ▸ add server
   Compression      off
   Agent forward    off
   ... scroll for Forwards, Organization, and Advanced
+  Hint  login user
 ──────────────────────────────────────────────────────────────────────────────
 ↑↓ Move · Enter Next · Ctrl+S Save · Ctrl+A AI Draft · Esc Cancel
 ```
@@ -206,7 +193,7 @@ hop ▸ add server
 
 On non-terminal runs (pipes, scripts), `hop` prints help instead of the menu.
 
-`hop list` opens a searchable connect picker on a terminal: type letters to filter by name, host, user, port, proxy jump, note, group, or tags; structured query tokens (`tag:prod`, `group:web`, `user:root`, `host:192.0.2`, `port:2222`, `proxy:bastion`, `auth:key`, `name:api`) can be mixed with plain text and all tokens must match; press `/` first to search numeric text such as an IP address; `Tab` pins or unpins the highlighted script; `↑`/`↓` move, `Enter` connects, `1`–`N` connect directly by original index when not searching, and `Esc` returns. `Backspace` edits or clears the search. Favorites are pinned to the top and recent connections follow them; each row shows the target host, note as `host - comment`, and the latest cached status badge when available, with dashed rules between rows inside solid top and bottom frame rules. While not searching, press `Ctrl+K` for the Actions palette for the highlighted server: Connect, Run command, Open SFTP, Copy ssh command, Test connection, View logs, Key check, Edit profile, Clone profile, Port forwards, Key deploy, and Tunnel controls; the direct hotkeys `Ctrl+E` edit, `Ctrl+T` test, `Ctrl+F` forwards, `Ctrl+O` SFTP, `Ctrl+L` logs, and `Ctrl+Y` copy `ssh` command still work. Actions that are not Connect return to the picker so you can pick another server; the Action palette is opened with `Ctrl+K` and closed with `Esc` or `Ctrl+K`. Piped or non-terminal output prints a plain list; `hop list --filter QUERY` preloads the search on a terminal or prints matching rows with their original indexes when piped. `--sort name|recent|status`, `--group NAME`, and `--tag TAG` order or narrow the list, and `--json` prints the same rows as machine-readable JSON.
+`hop list` and main-menu **Connect** open the searchable Connect picker on a terminal: type letters to filter by name, host, user, port, proxy jump, note, group, or tags; structured query tokens (`tag:prod`, `group:web`, `user:root`, `host:192.0.2`, `port:2222`, `proxy:bastion`, `auth:key`, `name:api`) can be mixed with plain text and all tokens must match; press `/` first to search numeric text such as an IP address; `Tab` pins or unpins the highlighted script; `↑`/`↓` move, `Enter` connects, `1`–`N` connect directly by original index when not searching, and `Esc` returns. `Backspace` edits or clears the search. Favorites are pinned to the top and recent connections follow them; each row shows the target host, note as `host - comment`, and the latest cached status badge when available, with dashed rules between rows inside solid top and bottom frame rules. While not searching, press `Ctrl+K` for the Actions palette for the highlighted server: Connect, Run command, Open SFTP, Copy ssh command, Test connection, View logs, Key check, Edit profile, Clone profile, Port forwards, Key deploy, Tunnel controls, Quick connect, and Add new server; the direct hotkeys `Ctrl+E` edit, `Ctrl+T` test, `Ctrl+F` forwards, `Ctrl+O` SFTP, `Ctrl+L` logs, and `Ctrl+Y` copy `ssh` command still work. Actions that are not Connect return to the picker so you can pick another server; the Action palette is opened with `Ctrl+K` and closed with `Esc` or `Ctrl+K`. Quick connect and Add new server work even when no server rows are available. Piped or non-terminal output prints a plain list; `hop list --filter QUERY` preloads the search on a terminal or prints matching rows with their original indexes when piped. `--sort name|recent|status`, `--group NAME`, and `--tag TAG` order or narrow the list, and `--json` prints the same rows as machine-readable JSON.
 
 Set or update a note with `hop comment <index|name> "text"`; `hop comment <index|name> --clear` removes it. Notes are stored in the script as `# hop-comment: ...` and survive backup, restore, and editing.
 
@@ -270,6 +257,8 @@ hop ▸ Actions · gpu
   Port forwards     Show saved local, remote, and dynamic forwards
   Key deploy        Install a public key into authorized_keys
   Tunnel controls   Start, stop, restart, or inspect background tunnels
+  Quick connect     Connect once to user@host without saving a profile
+  Add new server    Create a new SSH profile
 ↑↓ Move · Enter Run · Esc Back
 ```
 
@@ -412,7 +401,7 @@ hop bundle import ~/Desktop/web-profiles.hop --force
 
 ## 📼 Session logs
 
-Interactive connections opened through hop (Link and Monitor `C`) are recorded automatically while `record_sessions` is `on` (the default). Each session gets its own private directory under `~/.config/hop/records` (override with `HOP_RECORDS_DIR`) with mode `700` and files with mode `600`:
+Interactive connections opened through hop (Connect and Monitor `C`) are recorded automatically while `record_sessions` is `on` (the default). Each session gets its own private directory under `~/.config/hop/records` (override with `HOP_RECORDS_DIR`) with mode `700` and files with mode `600`:
 
 - `connection.log` — server name, target, started and ended timestamps, duration, and exit code
 - `terminal.log` — raw terminal output captured through `script(1)`
@@ -438,7 +427,7 @@ hop settings set log_max_mb 500        # auto-prune oldest logs above 500 MB on 
 
 `hop logs list` and `hop logs export` accept `--server NAME`, `--grep TEXT`, `--exit N`, `--failed`, `--since DATE`, `--until DATE` (`YYYY-MM-DD` or `"YYYY-MM-DD HH:MM:SS"`), and `--limit N`. `--grep` is a fixed-string case-insensitive search across both `connection.log` and `terminal.log`. `hop logs NAME [filters]` is a shortcut for `hop logs list --server NAME` when `NAME` is a saved connection, and `hop logs show ID --grep TEXT` filters the displayed lines. Invalid dates such as month 13 are rejected explicitly instead of normalized. Export prints readable blocks with separators to stdout or writes a mode-600 file with `--output FILE` (`--force` overwrites). `hop logs prune` deletes logs older than `--older-than DAYS` (defaulting to `log_retention_days`) or deletes oldest logs until the total size is at most `--max-mb MB` (mutually exclusive with `--older-than`); pruning supports `--dry-run` and requires `--yes` when not on a terminal. When `log_retention_days` is above 0 or `log_max_mb` is above 0, starting a new recorded session prunes old logs automatically; cleanup failures are reported as warnings and never block the connection. Indexes in filtered lists remain the original newest-first log numbers for `hop logs show`/`remove`.
 
-In the browser, `↑`/`↓` move, `Enter` opens the connection log and a scrollable terminal view, and `Esc` returns. Press `/` to search log content inline: type a fixed string, `Enter` applies it (it updates the same content filter as `--grep` while keeping other active filters), `Esc` cancels the edit, and an empty query clears the content filter; the active filter is shown under the title. Press `A` in the list or viewer to open AI explain for that log after the bounded context confirmation. Inside the viewer, `↑`/`↓` scroll, `A` explains the log, and `Esc` returns to the list. Terminal rendering strips escape sequences and control codes, applies carriage-return/backspace overprinting, and wraps content to the terminal width; `hop logs show` uses the same safe plain-text rendering through `python3`.
+In the browser, `↑`/`↓` move, `Enter` opens the connection log and a scrollable terminal view, and `Esc` returns. The list marks each session with a colored status icon (completed, failed, or incomplete) beside its exit state. The viewer keeps a sticky summary header with exit status, server, target, start time, duration, and log ID; the title shows the list position and visible line range (`1-17/200`), and only the terminal transcript scrolls below the `Terminal content` rule. Press `/` to search log content inline: type a fixed string, `Enter` applies it (it updates the same content filter as `--grep` while keeping other active filters), `Esc` cancels the edit, and an empty query clears the content filter; the active filter is shown under the title. Press `A` in the list or viewer to open AI explain for that log after the bounded context confirmation. Inside the viewer, `↑`/`↓` scroll, `A` explains the log, and `Esc` returns to the list. Terminal rendering strips escape sequences and control codes, applies carriage-return/backspace overprinting, and wraps content to the terminal width; `hop logs show` uses the same safe plain-text rendering through `python3`.
 
 Recording covers interactive sessions launched from hop, including `hop tmux`, `hop screen`, and `hop quick`; running an `ssh-<name>` script directly or running status probes is not recorded. If recording is enabled but the `script` utility or recording directory cannot be used, the connection stops with an explicit error instead of connecting unrecorded. Session logs may contain sensitive command output, so keep the records directory private and remove logs you no longer need.
 
@@ -550,7 +539,7 @@ How it works:
 - Network and disk I/O rates appear after the second sample; the first sample shows `sampling...`.
 - Health starts at 100 and drops for metrics crossing the warning (`70%`) and critical (`85%`) thresholds. Both thresholds are configurable in `hop settings`, and a profile can override them with `--warn-pct` / `--crit-pct` on `hop create` or `hop edit`. The header shows overall health and fleet counts; critical, warning, offline, and clear states use distinct glyphs and colors, and bars use green / yellow / red thresholds.
 - Offline hosts show an explicit reason (host key changed, authentication failed, connection failed, timeout, missing credential, etc.) instead of a blank row.
-- Every probe appends a lightweight `ts|level|score|cpu|mem|disk|gpu|error` sample to `$HOP_STATE_DIR/monitor-history/<name>.log` (at most 500 samples per host, mode 600). `hop status --history [name]` prints recent samples oldest first, the Link picker shows the latest cached level/score badge for each host without connecting, and `H` in `hop monitor` opens a scrollable history view with the latest 50 samples.
+- Every probe appends a lightweight `ts|level|score|cpu|mem|disk|gpu|error` sample to `$HOP_STATE_DIR/monitor-history/<name>.log` (at most 500 samples per host, mode 600). `hop status --history [name]` prints recent samples oldest first, the Connect picker shows the latest cached level/score badge for each host without connecting, and `H` in `hop monitor` opens a scrollable history view with the latest 50 samples.
 - Set `alert_command` to a shell command to run when a host's health level changes and is not `ok` (for example `hop settings set alert_command 'notify-send "hop" "$HOP_ALERT_MESSAGE"'`). The command receives `HOP_ALERT_HOST`, `HOP_ALERT_TARGET`, `HOP_ALERT_LEVEL`, `HOP_ALERT_SCORE`, `HOP_ALERT_MESSAGE`, and `HOP_ALERT_TIMESTAMP`; its output and any failure exit code are appended to `$HOP_STATE_DIR/alerts.log`. State is remembered per host in `$HOP_STATE_DIR/status-alerts`, so a continuing problem does not re-fire until the level changes; returning to `ok` clears it silently.
 
 ## ⚙️ Settings
@@ -755,7 +744,7 @@ hop/
     ├── features_test.sh    # Hermetic tests for operations, logs, bundles, thresholds, and AI explain
     ├── record_pty_test.py  # PTY end-to-end session recording tests
     ├── profile_pty_test.py # PTY host-key confirmation and keyring password tests
-    └── ui_pty_test.py      # PTY tests for the main menu, Tools flows, picker palette, logs search, and monitor history
+    └── ui_pty_test.py      # PTY tests for the main menu, Connect palette, picker palette, logs search, and monitor history
 ```
 
 ## ✅ Tests
@@ -764,7 +753,7 @@ hop/
 bash tests/smoke.sh
 ```
 
-Tests run in temporary sandboxes with `HOP_SCRIPTS_DIR`, `HOP_SSH_DIR`, and `HOP_CONFIG_FILE` overridden, so they never touch real connection scripts, recorded sessions, settings, or the system keyring. `tests/smoke.sh` covers structured profiles, key/agent scripts, validation, `show`/`test`, OpenSSH import/export roundtrips, list filtering, quick connect, tmux/screen, SFTP/SCP argument handling, port-forward management, settings, and doctor. It runs `tests/features_test.sh` with fake ssh/expect binaries for profile JSON and `--set` edits, clone, quick history/promote, `run`, key deploy/check, tunnel lifecycle, batch selection/dry-run/failure handling, log `--grep` / alias / size pruning, encrypted bundles, per-host thresholds, history, alert dedupe, and AI explain (including a local mock provider). It also runs `tests/record_pty_test.py` for session recording, log filters, export, prune, retention cleanup, `tests/profile_pty_test.py` for password-profile and SFTP host-key confirmation plus keyring authentication, and `tests/ui_pty_test.py` for the flat numbered main menu, Quick flow, Tools Run/Batch/Tunnels, Ctrl+K picker palette Clone, logs content search and viewer AI explain, and monitor History through PTY tests.
+Tests run in temporary sandboxes with `HOP_SCRIPTS_DIR`, `HOP_SSH_DIR`, and `HOP_CONFIG_FILE` overridden, so they never touch real connection scripts, recorded sessions, settings, or the system keyring. `tests/smoke.sh` covers structured profiles, key/agent scripts, validation, `show`/`test`, OpenSSH import/export roundtrips, list filtering, quick connect, tmux/screen, SFTP/SCP argument handling, port-forward management, settings, and doctor. It runs `tests/features_test.sh` with fake ssh/expect binaries for profile JSON and `--set` edits, clone, quick history/promote, `run`, key deploy/check, tunnel lifecycle, batch selection/dry-run/failure handling, log `--grep` / alias / size pruning, encrypted bundles, per-host thresholds, history, alert dedupe, and AI explain (including a local mock provider). It also runs `tests/record_pty_test.py` for session recording, log filters, export, prune, retention cleanup, `tests/profile_pty_test.py` for password-profile and SFTP host-key confirmation plus keyring authentication, and `tests/ui_pty_test.py` for the flat five-item main menu, empty Connect palette, Connect palette Quick flow, Add / Settings form context and hints, Ctrl+K picker palette Clone, logs content search and viewer AI explain, and monitor History through PTY tests.
 
 ## 🗺 Roadmap
 

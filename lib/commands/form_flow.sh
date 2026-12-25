@@ -246,14 +246,16 @@ menu_add_flow() {
     local rc=0
     form_run || rc=$?
     if [ "$rc" -eq 0 ]; then
-        local password
+        local password saved_name
         password=$(form_value password)
         form_profile_from_fields
+        saved_name=$PROFILE_NAME
         form_clear_secrets
         if ! create_profile_from_form "$password"; then
             log_error "$CREATE_ERROR"
             return 1
         fi
+        FORM_SAVED_NAME=$saved_name
         return 0
     fi
     form_clear_secrets
@@ -277,6 +279,7 @@ menu_edit_flow() {
             log_error "$UPDATE_ERROR"
             return 1
         fi
+        FORM_SAVED_NAME=$name
         return 0
     fi
     form_clear_secrets
@@ -285,6 +288,7 @@ menu_edit_flow() {
             log_error "$DELETE_ERROR"
             return 1
         }
+        FORM_SAVED_NAME=""
         return 0
     fi
     if [ "$rc" -eq 2 ]; then

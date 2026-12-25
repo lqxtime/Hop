@@ -177,8 +177,8 @@ monitor_render_inspect() {
     fi
 
     printf '\033[H'
-    printf '\r\033[2K'
-    visual_section_heading "$VISUAL_DOT" "Inspect (${DIAG_DONE_COUNT}/${DIAG_TOTAL})"
+    visual_screen_title "Inspect" "${DIAG_DONE_COUNT}/${DIAG_TOTAL} hosts"
+    printf '%s%s\n' "$HOP_CLEAR" "$(visual_rule)"
     pos=$scroll
     end=$((scroll + page))
     while [ "$pos" -lt "$end" ] && [ "$pos" -lt "$lines_count" ]; do
@@ -215,8 +215,6 @@ monitor_render_history() {
     local name=${SCRIPT_NAMES[$idx]}
     local term_width term_height page lines_count max_scroll pos end footer history_row
     MONITOR_HISTORY_LINES=()
-    MONITOR_HISTORY_LINES+=("  ${BOLD}${name}${NC}  ${GRAY}latest 50 samples${NC}")
-    MONITOR_HISTORY_LINES+=("")
     while IFS= read -r history_row; do
         MONITOR_HISTORY_LINES+=("$history_row")
     done < <(status_history_print "$name" 50)
@@ -241,7 +239,7 @@ monitor_render_history() {
 
     printf '\033[H'
     printf '%s' "$HOP_CLEAR"
-    visual_screen_title "History" "$name"
+    visual_screen_title "History" "${name} · latest 50 samples"
     printf '%s%s\n' "$HOP_CLEAR" "$(visual_rule)"
     pos=$scroll
     end=$((scroll + page))
@@ -250,7 +248,7 @@ monitor_render_history() {
         pos=$((pos + 1))
     done
     printf '%s%s\n' "$HOP_CLEAR" "$(visual_rule)"
-    local footer_full="↑↓ Scroll · R Reload · H History · Esc Back"
+    local footer_full="↑↓ Scroll · R Reload · Esc Back"
     local footer_small="↑↓ · R Reload · Esc Back"
     local footer_max=$((term_width - 2))
     if [ "$footer_max" -lt 1 ]; then
@@ -293,9 +291,9 @@ monitor_render_screen() {
             printf '%s%s%s%s\n' "$HOP_CLEAR" "$notice_color" "$notice" "$NC"
         fi
         printf '%s%s\n' "$HOP_CLEAR" "$(visual_rule)"
-        local footer_full="↑↓ Move · Space Mark · I Inspect(${mark_count}) · Enter · H History · C · R · Esc Quit"
-        local footer_mid="↑↓ · Space Mark · I Inspect(${mark_count}) · Enter · H History · C · R · Esc Quit"
-        local footer_small="Space · I Inspect(${mark_count}) · H History · C · R · Esc Quit"
+        local footer_full="↑↓ Move · Space Mark · I Inspect(${mark_count}) · Enter Details · H History · C Connect · R Refresh · Esc Quit"
+        local footer_mid="↑↓ · Space Mark · I Inspect(${mark_count}) · Enter Details · H History · C Connect · R · Esc Quit"
+        local footer_small="Space · I Inspect(${mark_count}) · Enter Details · H History · C · R · Esc Quit"
         if [ "${#footer_full}" -le "$notice_max" ]; then
             footer=$footer_full
         elif [ "${#footer_mid}" -le "$notice_max" ]; then
@@ -303,7 +301,7 @@ monitor_render_screen() {
         elif [ "${#footer_small}" -le "$notice_max" ]; then
             footer=$footer_small
         else
-            footer=$(visual_fit_text "Space · I Inspect · Esc Quit" "$notice_max")
+            footer=$(visual_fit_text "Space · I Inspect · Enter Details · Esc Quit" "$notice_max")
         fi
         printf '%s%s%s%s\n' "$HOP_CLEAR" "$GRAY" "$footer" "$NC"
     else

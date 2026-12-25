@@ -23,7 +23,7 @@ _record_render_row() {
     local term_width budget num_width name_width name_cap available
     local started_width=19 duration_width=10 state_width=10
     local show_times=1 show_state=1 target_width target_display
-    local started_display duration_display state_text state_color
+    local started_display duration_display state_text state_color status_icon
     local marker number_color name_color
 
     term_width=$(visual_term_width)
@@ -50,7 +50,7 @@ _record_render_row() {
         name_width=1
     fi
 
-    available=$((budget - 2 - num_width - 2 - name_width - 2))
+    available=$((budget - 2 - num_width - 2 - name_width - 2 - 2))
     if [ "$available" -lt 1 ]; then
         available=1
     fi
@@ -73,13 +73,16 @@ _record_render_row() {
     if [ -z "$exit_code" ]; then
         state_text="incomplete"
         state_color=$YELLOW
+        status_icon=$VISUAL_WAIT
         duration_display="-"
     else
         state_text="exit ${exit_code}"
         if [ "$exit_code" = "0" ]; then
             state_color=$GREEN
+            status_icon=$VISUAL_DOT
         else
             state_color=$RED
+            status_icon=$VISUAL_CRIT
         fi
         duration_display="-"
         if [ -n "$duration_secs" ]; then
@@ -101,9 +104,10 @@ _record_render_row() {
         name_color=$BOLD
     fi
 
-    printf '%s%s%s%*d. %s%-*s%s' "$HOP_CLEAR" "$marker" "$number_color" \
-        "$num_width" "$((idx + 1))" "$name_color" "$name_width" \
-        "$(visual_fit_text "$name" "$name_width")" "$NC"
+    printf '%s%s%s%s%s %s%*d. %s%-*s%s' "$HOP_CLEAR" "$marker" \
+        "$state_color" "$status_icon" "$NC" \
+        "$number_color" "$num_width" "$((idx + 1))" \
+        "$name_color" "$name_width" "$(visual_fit_text "$name" "$name_width")" "$NC"
     printf '  %s' "$target_display"
     if [ "$show_times" -eq 1 ]; then
         printf '  %s%s%s  %s%s%s' "$GRAY" "$started_display" "$NC" \
@@ -175,7 +179,7 @@ _record_render_list() {
         printf '\033[H'
     fi
     printf '%s' "$HOP_CLEAR"
-    visual_screen_title "SSH Logs" "$right_text"
+    visual_screen_title "Session Logs" "$right_text"
     printf '%s%s\n' "$HOP_CLEAR" "$(visual_rule)"
     if [ "$selected" -gt 0 ] && [ "$RECORD_LIST_SEARCH_ACTIVE" = "1" ]; then
         printf '%s  %sSearch%s  %s%s%s\n' "$HOP_CLEAR" "$CYAN" "$NC" "$search_display" "$CYAN" "$VISUAL_CURSOR$NC"
@@ -192,7 +196,7 @@ _record_render_list() {
                 "$(visual_fit_text "$RECORD_LIST_EMPTY_MESSAGE" "$((budget - 2))")" "$NC"
         else
             printf '%s  %sNo session logs yet%s\n' "$HOP_CLEAR" "$GRAY" "$NC"
-            printf '%s  %sConnect from Link or Monitor C to create a session log.%s\n' \
+            printf '%s  %sConnect from the Connect picker or Monitor C to create a session log.%s\n' \
                 "$HOP_CLEAR" "$GRAY" "$NC"
         fi
     else
@@ -240,6 +244,8 @@ _record_render_list() {
         else
             footer=$(visual_fit_text "Enter Apply · Esc Cancel" "$budget")
         fi
+    elif [ "$selected" -gt 0 ] && [ "$total" -eq 0 ]; then
+        footer="Esc Back"
     elif [ "$selected" -gt 0 ]; then
         full_footer="↑↓ Move · Enter View · / Search · A Explain · Esc Back"
         compact_footer="↑↓ · Enter View · / Search · A Explain · Esc"

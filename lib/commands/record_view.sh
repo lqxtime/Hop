@@ -8,6 +8,8 @@ set -euo pipefail
 RECORD_VIEW_LINES=()
 RECORD_VIEW_ERROR=""
 RECORD_VIEW_MAX_SCROLL=0
+RECORD_VIEW_SUMMARY_COUNT=0
+RECORD_VIEW_READY=0
 RECORD_VIEW_ID=""
 RECORD_VIEW_NAME=""
 RECORD_VIEW_TARGET=""
@@ -26,6 +28,8 @@ record_prepare_viewer() {
 
     RECORD_VIEW_LINES=()
     RECORD_VIEW_ERROR=""
+    RECORD_VIEW_SUMMARY_COUNT=0
+    RECORD_VIEW_READY=0
     if ! record_load_entry "$dir"; then
         RECORD_VIEW_ERROR=$RECORD_ERROR
         return 1
@@ -129,6 +133,8 @@ record_prepare_viewer() {
     if [ "${#RECORD_VIEW_LINES[@]}" -eq "$summary_count" ]; then
         RECORD_VIEW_LINES+=("(terminal transcript is empty)")
     fi
+    RECORD_VIEW_SUMMARY_COUNT=$summary_count
+    RECORD_VIEW_READY=1
     RECORD_VIEW_WIDTH=$width
     return 0
 }
@@ -139,8 +145,9 @@ record_render_viewer() {
     if [ "$total" -lt 1 ]; then
         total=${#RECORD_IDS[@]}
     fi
-    local term_width term_height budget content_width page lines_count max_scroll pos end footer
-    local meta right_text
+    local term_width term_height budget content_width page lines_count base_index max_scroll pos end footer
+    local right_text exit_text exit_color exit_icon duration_text name_display target_display
+    local meta_line meta2 avail name_max target_max start_line end_line line
 
     term_width=$(visual_term_width)
     term_height=$(visual_term_height)
@@ -155,19 +162,21 @@ record_render_viewer() {
 
     if [ "$RECORD_VIEW_WIDTH" -ne "$content_width" ]; then
         if ! record_prepare_viewer "$RECORD_VIEW_ID" "$content_width"; then
-            RECORD_VIEW_LINES=("Error: ${RECORD_VIEW_ERROR}")
+            RECORD_VIEW_READY=0
         fi
     fi
 
-    right_text="${RECORD_VIEW_POSITION}/${total}"
-    printf '\033[H'
-    visual_screen_title "Session Log" "$right_text"
-    meta=$(visual_fit_text "${RECORD_VIEW_NAME} · ${RECORD_VIEW_TARGET}" "$((budget - 2))")
-    printf '%s  %s%s%s\n' "$HOP_CLEAR" "$GRAY" "$meta" "$NC"
-    printf '%s%s\n' "$HOP_CLEAR" "$(visual_rule)"
-
-    lines_count=${#RECORD_VIEW_LINES[@]}
-    page=$((term_height - 6))
+    if [ "$RECORD_VIEW_READY" = "1" ]; then
+        base_index=$RECORD_VIEW_SUMMARY_COUNT
+        lines_count=$(( ${#RECORD_VIEW_LINES[@]} - base_index ))
+        if [ "$lines_count" -lt 1 ]; then
+            lines_count=1
+        fi
+    else
+        base_index=0
+        lines_count=1
+    fi
+    page=$((term_height - 7))
     if [ "$page" -lt 1 ]; then
         page=1
     fi
@@ -182,10 +191,72 @@ record_render_viewer() {
     if [ "$scroll" -lt 0 ]; then
         scroll=0
     fi
-    pos=$scroll
+    start_line=$((scroll + 1))
     end=$((scroll + page))
-    while [ "$pos" -lt "$end" ] && [ "$pos" -lt "$lines_count" ]; do
-        printf '%s  %s\n' "$HOP_CLEAR" "${RECORD_VIEW_LINES[$pos]}"
+    if [ "$end" -gt "$lines_count" ]; then
+        end=$lines_count
+    fi
+    right_text="${RECORD_VIEW_POSITION}/${total} · ${start_line}-${end}/${lines_count}"
+
+    printf '\033[H'
+    visual_screen_title "Session Log" "$right_text"
+    if [ "$RECORD_VIEW_READY" = "1" ]; then
+        exit_text="incomplete"
+        exit_color=$YELLOW
+        exit_icon=$VISUAL_WAIT
+        if [ -n "${RECORD_ENTRY_EXIT:-}" ]; then
+            exit_text="exit ${RECORD_ENTRY_EXIT}"
+            if [ "$RECORD_ENTRY_EXIT" = "0" ]; then
+                exit_color=$GREEN
+                exit_icon=$VISUAL_DOT
+            else
+                exit_color=$RED
+                exit_icon=$VISUAL_CRIT
+            fi
+        fi
+        duration_text="-"
+        if [ -n "${RECORD_ENTRY_DURATION:-}" ]; then
+            duration_text=$(record_format_duration "$RECORD_ENTRY_DURATION")
+        fi
+        avail=$((budget - 10 - ${#exit_text}))
+        if [ "$avail" -lt 5 ]; then
+            avail=5
+        fi
+        name_max=24
+        if [ "$avail" -lt 32 ]; then
+            name_max=$((avail - 8))
+        fi
+        if [ "$name_max" -lt 1 ]; then
+            name_max=1
+        fi
+        name_display=$(visual_fit_text "${RECORD_VIEW_NAME:-$RECORD_VIEW_ID}" "$name_max")
+        target_max=$((avail - ${#name_display} - 4))
+        if [ "$target_max" -lt 1 ]; then
+            target_max=1
+        fi
+        target_display=$(visual_fit_text "${RECORD_VIEW_TARGET:-}" "$target_max")
+        meta_line="${exit_color}${exit_icon} ${exit_text}${NC}  ${BOLD}${name_display}${NC}  ${GRAY}${VISUAL_RIGHT}${NC} ${target_display}"
+        printf '%s  %s\n' "$HOP_CLEAR" "$meta_line"
+        meta2="Started ${RECORD_ENTRY_STARTED:-?} · Duration ${duration_text} · Log ${RECORD_VIEW_ID}"
+        meta2=$(visual_fit_text "$meta2" "$((budget - 2))")
+        printf '%s  %s%s%s\n' "$HOP_CLEAR" "$GRAY" "$meta2" "$NC"
+    else
+        meta_line="${RED}${VISUAL_OFF} Cannot open log${NC}  ${GRAY}${RECORD_VIEW_ID}${NC}"
+        printf '%s  %s\n' "$HOP_CLEAR" "$meta_line"
+        printf '%s  %s%s%s\n' "$HOP_CLEAR" "$GRAY" "Transcript unavailable" "$NC"
+    fi
+    printf '%s%s\n' "$HOP_CLEAR" "$(visual_rule)"
+    printf '%s' "$HOP_CLEAR"
+    visual_section_bar "Terminal content" "$((term_width - 2))"
+
+    pos=$scroll
+    while [ "$pos" -lt "$end" ]; do
+        if [ "$RECORD_VIEW_READY" = "1" ]; then
+            line=${RECORD_VIEW_LINES[$((base_index + pos))]}
+        else
+            line="Error: ${RECORD_VIEW_ERROR}"
+        fi
+        printf '%s  %s\n' "$HOP_CLEAR" "$line"
         pos=$((pos + 1))
     done
     printf '%s%s\n' "$HOP_CLEAR" "$(visual_rule)"

@@ -147,7 +147,7 @@ check_status "completion rejects unknown shell" 1 "$rc"
 
 out=$("$HOP" --help)
 check_contains "help lists completion command" "$out" "completion <bash|zsh|fish>"
-check_contains "help lists menu entries" "$out" "(Link / Quick / Add / Monitor / Logs / Edit / Tools / Settings)"
+check_contains "help lists main menu entries" "$out" "(Connect / Add / Monitor / Logs / Settings)"
 check_contains "help lists monitor index" "$out" "monitor [--interval N] [name|index]"
 check_contains "help lists settings show" "$out" "settings [show|set <key> <value>|reset]"
 check_contains "help lists logs command" "$out" "logs [list|show|remove]"

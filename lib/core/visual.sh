@@ -102,7 +102,7 @@ visual_repeat() {
     printf '%s' "$out"
 }
 
-# Indented menu group heading used by the main and Tools menus.
+# Indented group heading used by full-screen menus and flows.
 visual_menu_section() {
     local title=$1
     local display

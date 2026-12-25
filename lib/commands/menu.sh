@@ -4,6 +4,8 @@
 
 set -euo pipefail
 
+HOP_MENU_NOTICE=""
+
 show_menu_banner() {
     local term_width budget
     term_width=$(visual_term_width)
@@ -105,15 +107,16 @@ show_main_menu() {
     printf '\033[H'
     show_menu_banner
 
-    show_menu_row 1 "Link" "Connect to a saved server" "$selected"
-    show_menu_row 2 "Quick" "One-off connection without saving a profile" "$selected"
-    show_menu_row 3 "Add" "Add a server with SSH settings" "$selected"
-    show_menu_row 4 "Monitor" "Live server status dashboard" "$selected"
-    show_menu_row 5 "Logs" "Browse session logs" "$selected"
-    show_menu_row 6 "Edit" "Edit or remove a saved server" "$selected"
-    show_menu_row 7 "Tools" "Keys, tunnels, bundles, doctor, and AI explain" "$selected"
-    show_menu_row 8 "Settings" "Configure monitoring, recording, AI, and thresholds" "$selected"
+    show_menu_row 1 "Connect" "Saved servers, quick connect, and server actions" "$selected"
+    show_menu_row 2 "Add" "Add a server with SSH settings" "$selected"
+    show_menu_row 3 "Monitor" "Live server status dashboard" "$selected"
+    show_menu_row 4 "Logs" "Browse session logs" "$selected"
+    show_menu_row 5 "Settings" "Configure monitoring, recording, AI, and thresholds" "$selected"
     printf '%s\n' "$HOP_CLEAR"
+    if [ -n "${HOP_MENU_NOTICE:-}" ]; then
+        printf '%s  %s%s %s%s\n' "$HOP_CLEAR" "$GREEN" "$ICON_SUCCESS" \
+            "$(visual_fit_text "$HOP_MENU_NOTICE" "$((budget - 4))")" "$NC"
+    fi
     if [[ -t 0 ]]; then
         footer="↑↓ Move · Enter Select · M Help · Esc Quit"
         if [ "${#footer}" -gt "$budget" ]; then
@@ -123,24 +126,6 @@ show_main_menu() {
         printf '%s%s%s%s\n' "$HOP_CLEAR" "$GRAY" "$footer" "$NC"
     fi
     printf '\033[J'
-}
-
-# Arrow-key picker over SCRIPT_NAMES / ssh-* files; sets MENU_SELECTED_NAME.
-menu_select_script() {
-    load_script_names
-    local total=${#SCRIPT_NAMES[@]}
-    if [ "$total" -eq 0 ]; then
-        printf '\r\033[2K\n'
-        log_warning "No SSH scripts found (directory: ${SCRIPTS_DIR})"
-        return 1
-    fi
-    PICKER_ACTIONS_ENABLED=0
-    PICKER_SORT_MODE=""
-    if ! script_picker_run "Select"; then
-        return 1
-    fi
-    MENU_SELECTED_NAME=$PICKER_SELECTED_NAME
-    return 0
 }
 
 interactive_main_menu() {
@@ -184,6 +169,7 @@ interactive_main_menu() {
     _hop_menu_launch() {
         local choice=$1
         local rc=0
+        HOP_MENU_NOTICE=""
         case "$choice" in
             1)
                 _hop_menu_begin_command
@@ -195,21 +181,18 @@ interactive_main_menu() {
                 ;;
             2)
                 _hop_menu_begin_command
-                menu_quick_flow || rc=$?
-                if [ "$rc" -ne 2 ]; then
-                    _hop_menu_exit "$rc"
-                fi
-                return 0
-                ;;
-            3)
-                _hop_menu_begin_command
                 menu_add_flow || rc=$?
                 if [ "$rc" -eq 2 ]; then
                     return 0
                 fi
-                _hop_menu_exit "$rc"
+                if [ "$rc" -ne 0 ]; then
+                    menu_pause
+                    return 0
+                fi
+                HOP_MENU_NOTICE="Saved server: ${FORM_SAVED_NAME}"
+                return 0
                 ;;
-            4)
+            3)
                 _hop_menu_begin_command
                 monitor_scripts || rc=$?
                 if [ "$rc" -ne 0 ]; then
@@ -217,7 +200,7 @@ interactive_main_menu() {
                 fi
                 return 0
                 ;;
-            5)
+            4)
                 _hop_menu_begin_command
                 logs_scripts || rc=$?
                 if [ "$rc" -ne 0 ]; then
@@ -225,34 +208,17 @@ interactive_main_menu() {
                 fi
                 return 0
                 ;;
-            6)
-                if menu_select_script; then
-                    _hop_menu_begin_command
-                    menu_edit_flow "$MENU_SELECTED_NAME" || rc=$?
-                    if [ "$rc" -eq 2 ]; then
-                        return 0
-                    fi
-                    _hop_menu_exit "$rc"
-                fi
-                return 0
-                ;;
-            7)
-                _hop_menu_begin_command
-                menu_tools_flow || rc=$?
-                if [ "$rc" -ne 0 ]; then
-                    _hop_menu_exit "$rc"
-                fi
-                return 0
-                ;;
-            8)
+            5)
                 _hop_menu_begin_command
                 menu_settings_flow || rc=$?
                 if [ "$rc" -eq 2 ]; then
                     return 0
                 fi
                 if [ "$rc" -ne 0 ]; then
-                    _hop_menu_exit "$rc"
+                    menu_pause
+                    return 0
                 fi
+                HOP_MENU_NOTICE="Settings saved"
                 return 0
                 ;;
         esac
@@ -296,14 +262,14 @@ interactive_main_menu() {
                 fi
                 ;;
             DOWN)
-                if [ "$current_option" -lt 8 ]; then
+                if [ "$current_option" -lt 5 ]; then
                     current_option=$((current_option + 1))
                 fi
                 ;;
             TOP) current_option=1 ;;
-            BOTTOM) current_option=8 ;;
+            BOTTOM) current_option=5 ;;
             ENTER) _hop_menu_launch "$current_option" ;;
-            CHAR:1 | CHAR:2 | CHAR:3 | CHAR:4 | CHAR:5 | CHAR:6 | CHAR:7 | CHAR:8)
+            CHAR:1 | CHAR:2 | CHAR:3 | CHAR:4 | CHAR:5)
                 _hop_menu_launch "${key#CHAR:}"
                 ;;
             MORE)

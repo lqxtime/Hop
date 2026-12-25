@@ -149,6 +149,7 @@ form_build_settings() {
     )
     FORM_FIELD_HINTS=("1-64" "seconds (1-120)" "seconds (1-3600)" "percent (1-99)" "percent (1-100)" "shell command, blank to disable" "on or off" "0 keeps forever (max 3650)" "0 unbounded (max 1048576)" "openai, anthropic, or blank" "http(s) URL, blank to clear" "model name, blank to clear" "stored in keyring; blank keeps current")
     FORM_FIELD_SECRET=(0 0 0 0 0 0 0 0 0 0 0 0 1)
+    FORM_FIELD_REQUIRED=(0 0 0 0 0 0 0 0 0 0 0 0 0)
     FORM_ACTION_LABELS=(Save "Reset defaults" Cancel)
     FORM_ACTION_KEYS=(save reset cancel)
     FORM_SELECTED=0

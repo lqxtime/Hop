@@ -218,20 +218,20 @@ def main():
         code, output = run_hop_pty(
             env, ["logs"],
             stages=[
-                (b"SSH Logs", b"\r"),
+                (b"Session Logs", b"\r"),
                 (b"Session Log", b"\x1b"),
-                (b"SSH Logs", b"\x1b"),
+                (b"Session Logs", b"\x1b"),
             ],
         )
         check(code == 0, "logs browser exits cleanly with Esc")
-        check("SSH Logs" in output.decode("utf-8", errors="replace"), "logs browser renders title")
+        check("Session Logs" in output.decode("utf-8", errors="replace"), "logs browser renders title")
         check("Session Log" in output.decode("utf-8", errors="replace"), "logs browser opens viewer with Enter")
-        check("Terminal content:" in output.decode("utf-8", errors="replace"), "logs viewer renders transcript")
-        listed = output.count(b"SSH Logs")
+        check("Terminal content" in output.decode("utf-8", errors="replace"), "logs viewer renders transcript")
+        listed = output.count(b"Session Logs")
         titles_home = True
         search_from = 0
         while True:
-            pos = output.find(b"SSH Logs", search_from)
+            pos = output.find(b"Session Logs", search_from)
             if pos < 0:
                 break
             if b"\x1b[H" not in output[max(0, pos - 200):pos]:
@@ -248,10 +248,10 @@ def main():
 
         code, pty_output = run_hop_pty(
             browse_env, ["list", "--filter", "nomatch"],
-            stages=[(b"No scripts match", b"\x1b")],
+            stages=[(b"No servers match", b"\x1b")],
         )
         text = pty_output.decode("utf-8", errors="replace")
-        check(code == 0 and 'No scripts match "nomatch"' in text,
+        check(code == 0 and 'No servers match "nomatch"' in text,
               "list --filter preloads empty picker search")
         check("Search" in text and "nomatch" in text, "list --filter shows preloaded query")
         code, pty_output = run_hop_pty(

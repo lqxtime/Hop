@@ -74,6 +74,10 @@ status_print_header() {
     local score_text="-"
     if [ "$online" -gt 0 ]; then
         score_text="${avg}/100"
+    elif [ "$pending" -gt 0 ]; then
+        score_text="pending"
+    elif [ "$offline" -gt 0 ]; then
+        score_text="offline"
     fi
 
     local -a comp_plain=() comp_compact=() comp_color=()
@@ -121,11 +125,28 @@ status_print_header() {
         detail_compact_colored="${detail_compact_colored:+${detail_compact_colored} · }${piece_colored}"
     done
 
+    local suffix_plain="" first_len pad
+    if [ -n "$time" ]; then
+        suffix_plain=$time
+        if [ -n "$interval" ]; then
+            suffix_plain="${time} · live ${interval}s"
+        fi
+    fi
+
     local base_width=$((17 + ${#score_text}))
     if [ $((base_width + 2 + ${#full_plain})) -le "$budget" ]; then
-        printf '%s%s%sStatus%s  %sHealth%s %s %s%s%s%s  %s\n' "$HOP_CLEAR" \
+        printf '%s%s%sStatus%s  %sHealth%s %s %s%s%s%s  %s' "$HOP_CLEAR" \
             "$BOLD" "$CYAN" "$NC" "$GRAY" "$NC" "$(status_level_icon "$worst")" \
             "$BOLD" "$worst_color" "$score_text" "$NC" "$full_colored"
+        first_len=$((19 + ${#score_text} + ${#full_plain}))
+        if [ -n "$suffix_plain" ] && [ $((first_len + 2 + ${#suffix_plain})) -le "$budget" ]; then
+            pad=$((budget - first_len - ${#suffix_plain}))
+            if [ "$pad" -lt 2 ]; then
+                pad=2
+            fi
+            printf '%*s%s%s%s' "$pad" "" "$GRAY" "$suffix_plain" "$NC"
+        fi
+        printf '\n'
         return 0
     fi
 

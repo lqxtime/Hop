@@ -8,15 +8,30 @@ set -euo pipefail
 readonly FORM_CURSOR=$'\342\226\217' # ▏
 
 form_render() {
-    local term_width budget title
+    local term_width budget title right_text
     term_width=$(visual_term_width)
     budget=$((term_width - 1))
     if [ "$budget" -lt 1 ]; then
         budget=1
     fi
-    title=$(visual_fit_text "$FORM_TITLE" "$((budget - 6))")
 
     local field_count=${#FORM_FIELD_LABELS[@]}
+    local current_section=""
+    if [ "$field_count" -gt 0 ]; then
+        if [ "${#FORM_FIELD_SECTIONS[@]}" -gt 0 ]; then
+            current_section=${FORM_FIELD_SECTIONS[$FORM_SELECTED]:-}
+        elif [ -n "${FORM_SECTION_TITLE:-}" ]; then
+            current_section=$FORM_SECTION_TITLE
+        fi
+        right_text="$((FORM_SELECTED + 1))/${field_count}"
+        if [ -n "$current_section" ]; then
+            right_text="${current_section} · ${right_text}"
+        fi
+    else
+        right_text=""
+    fi
+    title=$FORM_TITLE
+
     local msg="" msg1="" msg2="" msg_width message_color="$RED" msg_symbol="$VISUAL_OFF"
     if [ "$FORM_CONFIRM" = "delete" ]; then
         msg="Delete ssh-${FORM_NAME}? Press Y to confirm · any other key cancels"
@@ -42,6 +57,11 @@ form_render() {
         fi
     fi
 
+    local selected_hint=""
+    if [ -z "$msg1" ] && [ "$field_count" -gt 0 ]; then
+        selected_hint=${FORM_FIELD_HINTS[$FORM_SELECTED]:-}
+    fi
+
     local label_width=$FORM_LABEL_WIDTH
     if [ "$label_width" -gt "$((budget - 6))" ]; then
         label_width=$((budget - 6))
@@ -55,7 +75,7 @@ form_render() {
     fi
 
     printf '\033[H'
-    visual_screen_title "$title"
+    visual_screen_title "$title" "$right_text"
     printf '%s%s\n' "$HOP_CLEAR" "$(visual_rule)"
     local use_field_sections=0
     if [ "${#FORM_FIELD_SECTIONS[@]}" -gt 0 ]; then
@@ -94,15 +114,12 @@ form_render() {
         fi
     done
 
-    local term_height msg_lines=0 available total_items view_start view_end pos
+    local term_height info_lines=1 available total_items view_start view_end pos
     term_height=$(visual_term_height)
-    if [ -n "$msg1" ]; then
-        msg_lines=1
-    fi
     if [ -n "$msg2" ]; then
-        msg_lines=2
+        info_lines=2
     fi
-    available=$((term_height - 4 - msg_lines))
+    available=$((term_height - 4 - info_lines))
     if [ "$use_field_sections" -eq 0 ]; then
         available=$((available - 1))
     fi
@@ -147,8 +164,12 @@ form_render() {
                     marker="${CYAN}${VISUAL_CARET}${NC} "
                     label_color="${BOLD}${CYAN}"
                 fi
-                local label_text display_label
-                display_label=$(visual_fit_text "${FORM_FIELD_LABELS[$i]}" "$label_width")
+                local label_text display_label label_raw
+                label_raw=${FORM_FIELD_LABELS[$i]}
+                if [ "${FORM_FIELD_REQUIRED[$i]:-0}" = "1" ]; then
+                    label_raw="${label_raw} *"
+                fi
+                display_label=$(visual_fit_text "$label_raw" "$label_width")
                 label_text=$(printf '%-*s' "$label_width" "$display_label")
                 local raw=${FORM_FIELD_VALUES[$i]}
                 local hint=${FORM_FIELD_HINTS[$i]}
@@ -207,6 +228,12 @@ form_render() {
         if [ -n "$msg2" ]; then
             printf '\r\033[2K    %s%s%s\n' "$message_color" "$msg2" "$NC"
         fi
+    elif [ -n "$selected_hint" ]; then
+        local hint_text
+        hint_text=$(visual_fit_text "$selected_hint" "$((budget - 8))")
+        printf '\r\033[2K  %sHint%s  %s%s%s\n' "$CYAN" "$NC" "$GRAY" "$hint_text" "$NC"
+    else
+        printf '\r\033[2K\n'
     fi
 
     local footer_hint="↑↓ Move · Enter Next"

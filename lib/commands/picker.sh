@@ -1,6 +1,6 @@
 #!/bin/bash
 # hop - Interactive Script Picker
-# Shared Mole-style picker used by Link and Edit: search, favorite pinning,
+# Shared Mole-style picker used by Connect: search, favorite pinning,
 # recent-first ordering and direct original-index selection.
 
 set -euo pipefail
@@ -26,6 +26,11 @@ PICKER_OVERLAY_NAME=""
 PICKER_OVERLAY_LABELS=()
 PICKER_OVERLAY_DESCS=()
 PICKER_OVERLAY_ACTIONS=()
+PICKER_ALLOW_EMPTY=0
+PICKER_SCREEN_TITLE="SSH Scripts"
+PICKER_EMPTY_MESSAGE=""
+PICKER_ITEM_LABEL="scripts"
+PICKER_ITEM_SINGULAR="script"
 
 # Print the 1-based original script index for a name, or return 1.
 _picker_original_index() {
@@ -207,39 +212,50 @@ _picker_row_for_original_index() {
     return 1
 }
 
-# Open the grouped action palette for one server. Actions cover every
-# per-server workflow; direct hotkeys in the picker remain available.
+# Open the grouped action palette. Global actions (quick connect, add server)
+# are always available; per-server actions are shown when a row is selected.
 _picker_open_actions_overlay() {
     local name=$1
     PICKER_OVERLAY_ACTIVE=1
     PICKER_OVERLAY_SELECTED=1
     PICKER_OVERLAY_NAME=$name
-    PICKER_OVERLAY_LABELS=(
-        "Connect" "Run command" "Open SFTP" "Copy ssh command"
-        "Test connection" "View logs" "Key check"
-        "Edit profile" "Clone profile" "Port forwards" "Key deploy"
-        "Tunnel controls"
+    PICKER_OVERLAY_LABELS=()
+    PICKER_OVERLAY_DESCS=()
+    PICKER_OVERLAY_ACTIONS=()
+    if [ -n "$name" ]; then
+        PICKER_OVERLAY_LABELS+=(
+            "Connect" "Run command" "Open SFTP" "Copy ssh command"
+            "Test connection" "View logs" "Key check"
+            "Edit profile" "Clone profile" "Port forwards" "Key deploy"
+            "Tunnel controls"
+        )
+        PICKER_OVERLAY_DESCS+=(
+            "Open an interactive SSH session"
+            "Execute a shell command on this server"
+            "Browse and transfer remote files"
+            "Copy the generated ssh command"
+            "Run a non-interactive connectivity check"
+            "View session logs recorded for this server"
+            "Verify public-key login"
+            "Change SSH settings and notes"
+            "Duplicate this profile and its credential"
+            "Show saved local, remote, and dynamic forwards"
+            "Install a public key into authorized_keys"
+            "Start, stop, restart, or inspect background tunnels"
+        )
+        PICKER_OVERLAY_ACTIONS+=(
+            connect run sftp copy
+            test logs key-check
+            edit clone forward key-deploy
+            tunnel
+        )
+    fi
+    PICKER_OVERLAY_LABELS+=("Quick connect" "Add new server")
+    PICKER_OVERLAY_DESCS+=(
+        "Connect once to user@host without saving a profile"
+        "Create a new SSH profile"
     )
-    PICKER_OVERLAY_DESCS=(
-        "Open an interactive SSH session"
-        "Execute a shell command on this server"
-        "Browse and transfer remote files"
-        "Copy the generated ssh command"
-        "Run a non-interactive connectivity check"
-        "View session logs recorded for this server"
-        "Verify public-key login"
-        "Change SSH settings and notes"
-        "Duplicate this profile and its credential"
-        "Show saved local, remote, and dynamic forwards"
-        "Install a public key into authorized_keys"
-        "Start, stop, restart, or inspect background tunnels"
-    )
-    PICKER_OVERLAY_ACTIONS=(
-        connect run sftp copy
-        test logs key-check
-        edit clone forward key-deploy
-        tunnel
-    )
+    PICKER_OVERLAY_ACTIONS+=(quick add)
 }
 
 _picker_render_overlay() {
@@ -266,7 +282,11 @@ _picker_render_overlay() {
 
     printf '\033[H'
     visual_screen_title "Actions" "$PICKER_OVERLAY_NAME"
-    printf '%s  %sChoose an action for %s%s\n' "$HOP_CLEAR" "$GRAY" "$PICKER_OVERLAY_NAME" "$NC"
+    if [ -n "$PICKER_OVERLAY_NAME" ]; then
+        printf '%s  %sChoose an action for %s%s\n' "$HOP_CLEAR" "$GRAY" "$PICKER_OVERLAY_NAME" "$NC"
+    else
+        printf '%s  %sChoose an action%s\n' "$HOP_CLEAR" "$GRAY" "$NC"
+    fi
     printf '%s%s\n' "$HOP_CLEAR" "$(visual_rule)"
 
     available=$((term_height - 6))
@@ -356,8 +376,10 @@ _picker_render() {
 
     if [ "$PICKER_SEARCH_ACTIVE" = "1" ] || [ -n "$PICKER_QUERY" ]; then
         right_text="${count}/${total} matches"
+    elif [ "$total" -eq 1 ]; then
+        right_text="1 ${PICKER_ITEM_SINGULAR}"
     else
-        right_text="${total} scripts"
+        right_text="${total} ${PICKER_ITEM_LABEL}"
     fi
     notice_display=""
     if [ -n "$notice" ]; then
@@ -404,7 +426,13 @@ _picker_render() {
     fi
 
     if [ "$count" -eq 0 ]; then
-        empty_message="No scripts match \"${PICKER_QUERY}\""
+        if [ -n "$PICKER_QUERY" ]; then
+            empty_message="No ${PICKER_ITEM_LABEL} match \"${PICKER_QUERY}\""
+        elif [ -n "$PICKER_EMPTY_MESSAGE" ]; then
+            empty_message=$PICKER_EMPTY_MESSAGE
+        else
+            empty_message="No scripts found"
+        fi
         empty_message=$(visual_fit_text "$empty_message" "$((budget - 2))")
         printf '%s  %s%s%s\n' "$HOP_CLEAR" "$GRAY" "$empty_message" "$NC"
     else
@@ -507,7 +535,17 @@ _picker_render() {
 
     printf '%s%s\n' "$HOP_CLEAR" "$(visual_rule)"
     local footer_tiny
-    if [ "$PICKER_SEARCH_ACTIVE" = "1" ] || [ -n "$PICKER_QUERY" ]; then
+    if [ "$count" -eq 0 ]; then
+        if [ "$PICKER_ACTIONS_ENABLED" = "1" ]; then
+            footer_full="^K Actions · Esc Back"
+            footer_compact="^K Actions · Esc"
+            footer_tiny="^K · Esc"
+        else
+            footer_full="Esc Back"
+            footer_compact="Esc Back"
+            footer_tiny="Esc"
+        fi
+    elif [ "$PICKER_SEARCH_ACTIVE" = "1" ] || [ -n "$PICKER_QUERY" ]; then
         if [ "$PICKER_ACTIONS_ENABLED" = "1" ]; then
             footer_full="↑↓ Move · Enter ${action_label} · Tab Pin · ^K Actions · Esc Back"
             footer_compact="↑↓ · Enter ${action_label} · ★ · ^K Actions · Esc"
@@ -541,10 +579,10 @@ _picker_render() {
 # Sets PICKER_SELECTED_NAME and returns 0 on selection, 1 on back/quit.
 script_picker_run() {
     local action_label=${1:-Select}
-    local screen_title="SSH Scripts"
+    local screen_title=${PICKER_SCREEN_TITLE:-"SSH Scripts"}
     local total=${#SCRIPT_NAMES[@]}
 
-    if [ "$total" -eq 0 ]; then
+    if [ "$total" -eq 0 ] && [ "${PICKER_ALLOW_EMPTY:-0}" != "1" ]; then
         return 1
     fi
     if [[ ! -t 0 || ! -t 1 ]]; then
@@ -574,7 +612,7 @@ script_picker_run() {
     PICKER_OVERLAY_NAME=""
     _picker_build_rows
 
-    local selected=1 result=1 key choice row orig_key
+    local selected=1 result=1 key choice row orig_key overlay_action
     local notice="" notice_color="" name
     local original_stty=""
     original_stty=$(stty -g 2> /dev/null || true)
@@ -654,12 +692,26 @@ script_picker_run() {
                 TOP) PICKER_OVERLAY_SELECTED=1 ;;
                 BOTTOM) PICKER_OVERLAY_SELECTED=${#PICKER_OVERLAY_LABELS[@]} ;;
                 ENTER)
-                    if [ "${#PICKER_OVERLAY_ACTIONS[@]}" -gt 0 ] && [ "${#PICKER_ROW_NAMES[@]}" -gt 0 ]; then
-                        PICKER_SELECTED_NAME=${PICKER_ROW_NAMES[$((selected - 1))]}
-                        PICKER_ACTION=${PICKER_OVERLAY_ACTIONS[$((PICKER_OVERLAY_SELECTED - 1))]}
-                        PICKER_OVERLAY_ACTIVE=0
-                        result=0
-                        break
+                    if [ "${#PICKER_OVERLAY_ACTIONS[@]}" -gt 0 ]; then
+                        overlay_action=${PICKER_OVERLAY_ACTIONS[$((PICKER_OVERLAY_SELECTED - 1))]}
+                        case "$overlay_action" in
+                            quick | add)
+                                PICKER_SELECTED_NAME=""
+                                PICKER_ACTION=$overlay_action
+                                PICKER_OVERLAY_ACTIVE=0
+                                result=0
+                                break
+                                ;;
+                            *)
+                                if [ "${#PICKER_ROW_NAMES[@]}" -gt 0 ]; then
+                                    PICKER_SELECTED_NAME=${PICKER_ROW_NAMES[$((selected - 1))]}
+                                    PICKER_ACTION=$overlay_action
+                                    PICKER_OVERLAY_ACTIVE=0
+                                    result=0
+                                    break
+                                fi
+                                ;;
+                        esac
                     fi
                     ;;
                 ESC | CTRL_K)
@@ -721,8 +773,12 @@ script_picker_run() {
                 fi
                 ;;
             CTRL_K)
-                if [ "$PICKER_ACTIONS_ENABLED" -eq 1 ] && [ "${#PICKER_ROW_NAMES[@]}" -gt 0 ]; then
-                    name=${PICKER_ROW_NAMES[$((selected - 1))]}
+                if [ "$PICKER_ACTIONS_ENABLED" -eq 1 ]; then
+                    if [ "${#PICKER_ROW_NAMES[@]}" -gt 0 ]; then
+                        name=${PICKER_ROW_NAMES[$((selected - 1))]}
+                    else
+                        name=""
+                    fi
                     _picker_open_actions_overlay "$name"
                 fi
                 ;;

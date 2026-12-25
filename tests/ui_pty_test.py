@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""End-to-end PTY tests for the main menu, Tools flows, picker palette, logs
-search, and monitor history views."""
+"""End-to-end PTY tests for the main menu, Connect palette, picker actions,
+logs search, and monitor history views."""
 
 import fcntl
 import os
@@ -119,8 +119,28 @@ def make_env(sandbox):
     return env, scripts_dir
 
 
+def test_empty_connect(env, sandbox):
+    """Verify Connect opens with no saved servers and exposes global actions."""
+    code, output = run_hop_pty(
+        env,
+        [],
+        stages=[
+            (b"Settings", b"1"),
+            (b"No servers yet", b"\x0b"),
+            (b"Choose an action", b"\x1b"),
+            (b"No servers yet", b"\x1b"),
+            (b"Settings", b"\x1b"),
+        ],
+    )
+    text = output.decode("utf-8", errors="replace")
+    check(code == 0, "empty Connect returns to the menu and exits")
+    check("No servers yet" in text and "0 servers" in text, "empty Connect renders the empty state")
+    check("Choose an action" in text, "empty Connect opens the Actions palette with Ctrl+K")
+    check("Quick connect" in text and "Add new server" in text, "empty Connect palette lists global actions")
+
+
 def test_menus(env, sandbox):
-    """Verify the flat numbered main menu, Tools screen, and Quick screen."""
+    """Verify the five-item flat menu and Connect palette flows."""
     scripts_dir = sandbox / "ssh" / "scripts"
     write_script(scripts_dir / "ssh-alpha", "echo ALPHA\n")
     write_script(scripts_dir / "ssh-beta", "echo BETA\n")
@@ -129,95 +149,57 @@ def test_menus(env, sandbox):
         env,
         [],
         stages=[
-            (b"Settings", b"7"),
-            (b"Key deploy", b"\x1b"),
             (b"Settings", b"\x1b"),
         ],
     )
     text = output.decode("utf-8", errors="replace")
     plain = re.sub(r"\x1b\[[0-9;]*[A-Za-z]", "", text)
-    check(code == 0, "main menu and Tools exit cleanly")
-    for label in ("1. Link", "2. Quick", "3. Add", "4. Monitor", "5. Logs", "6. Edit", "7. Tools", "8. Settings"):
+    check(code == 0, "main menu exits cleanly with Esc")
+    for label in ("1. Connect", "2. Add", "3. Monitor", "4. Logs", "5. Settings"):
         check(label in plain, "main menu shows " + label)
+    for removed in ("Quick", "Edit", "Tools"):
+        check(removed not in plain, "main menu removes redundant " + removed + " entry")
     check("Workspace" not in plain and "Servers" not in plain, "main menu keeps flat numbered rows")
-    check("Run" in text and "Batch" in text and "Tunnels" in text and "AI explain" in text, "Tools screen lists operations")
 
+    code, output = run_hop_pty(
+        env,
+        [],
+        stages=[
+            (b"Settings", b"1"),
+            (b"Connect", b"\x0b"),
+            (b"Choose an action", b"\x1b[B" * 12 + b"\r"),
+            (b"Target (", b"\r"),
+            (b"Connect", b"\x1b"),
+            (b"Settings", b"\x1b"),
+        ],
+        timeout=15,
+    )
+    text = output.decode("utf-8", errors="replace")
+    check(code == 0, "Connect palette quick flow returns to the menu and exits")
+    check("Quick connect" in text and "Add new server" in text, "Connect palette lists global actions")
+    check("one-off session" in text, "Connect palette opens the quick connect flow")
+
+
+def test_forms(env, sandbox):
+    """Verify Add and Settings form context, required markers, and hints."""
     code, output = run_hop_pty(
         env,
         [],
         stages=[
             (b"Settings", b"2"),
-            (b"Target (", b"\r"),
-            (b"Settings", b"\x1b"),
-        ],
-    )
-    text = output.decode("utf-8", errors="replace")
-    check(code == 0, "Quick flow cancels back to the main menu")
-    check("Quick connect" in text and "one-off session" in text, "Quick flow renders its screen")
-
-
-def test_tools_flows(env, sandbox):
-    """Exercise Run, Batch, and Tunnel flows from the Tools menu."""
-    scripts_dir = sandbox / "ssh" / "scripts"
-    write_script(scripts_dir / "ssh-alpha", "echo ALPHA\n")
-    with (scripts_dir / "ssh-alpha").open("a", encoding="utf-8") as handle:
-        handle.write("# hop-forward-local: 8080:127.0.0.1:80\n")
-    write_script(scripts_dir / "ssh-beta", "echo BETA\n")
-
-    code, output = run_hop_pty(
-        env,
-        [],
-        stages=[
-            (b"Settings", b"7"),
-            (b"Operations", b"1"),
-            (b"alpha", b"\r"),
-            (b"Command to run on alpha:", b"echo hi\r"),
-            (b"Press Enter to return", b"\r"),
-            (b"Operations", b"\x1b"),
+            (b"plain English", b"\x1b[B"),
+            ("Server · 2/23".encode("utf-8"), b"\x1b"),
+            (b"Settings", b"5"),
+            ("Monitoring · 1/13".encode("utf-8"), b"\x1b"),
             (b"Settings", b"\x1b"),
         ],
         timeout=15,
     )
-    text = output.decode("utf-8", errors="replace")
-    check(code == 0, "Tools Run flow returns to the menu and exits")
-    check("ALPHA" in text, "Tools Run executes the remote command")
-
-    code, output = run_hop_pty(
-        env,
-        [],
-        stages=[
-            (b"Settings", b"7"),
-            (b"Operations", b"2"),
-            (b"Batch command", b"a\r"),
-            (b"Command:", b"echo hi\r"),
-            (b"Timeout seconds", b"\r"),
-            (b"Proceed?", b"y\r"),
-            (b"Press Enter to return", b"\r"),
-            (b"Operations", b"\x1b"),
-            (b"Settings", b"\x1b"),
-        ],
-        timeout=20,
-    )
-    text = output.decode("utf-8", errors="replace")
-    check(code == 0, "Tools Batch flow returns to the menu and exits")
-    check("ALPHA" in text and "BETA" in text, "Tools Batch runs on both hosts")
-
-    code, output = run_hop_pty(
-        env,
-        [],
-        stages=[
-            (b"Settings", b"7"),
-            (b"Operations", b"6"),
-            (b"Tunnel controls", b"\x1b"),
-            (b"Press Enter to return", b"\r"),
-            (b"Operations", b"\x1b"),
-            (b"Settings", b"\x1b"),
-        ],
-        timeout=15,
-    )
-    text = output.decode("utf-8", errors="replace")
-    check(code == 0, "Tools Tunnel manager exits back to the menu")
-    check("8080" in text and "stopped" in text, "Tunnel manager lists saved forwards")
+    plain = re.sub(r"\x1b\[[0-9;]*[A-Za-z]", "", output.decode("utf-8", errors="replace"))
+    check(code == 0, "Add and Settings forms return to the menu and exit")
+    check("Server · 1/23" in plain and "Name *" in plain, "Add form shows section progress and required fields")
+    check("Hint  plain English" in plain and "Hint  myserver" in plain, "Add form shows the selected field hint")
+    check("Monitoring · 1/13" in plain and "Hint  1-64" in plain, "Settings form shows section progress and hints")
 
 
 def test_picker_palette(env, sandbox):
@@ -259,20 +241,20 @@ def test_logs_search_and_explain(env, sandbox):
         env,
         ["logs"],
         stages=[
-            (b"SSH Logs", b"/ALPHA-SESSION-LINE\r"),
+            (b"Session Logs", b"/ALPHA-SESSION-LINE\r"),
             (b"1 of 2 logs", b"\r"),
             (b"Session Log", b"a"),
             (b"Send this context", b"n\r"),
             (b"Press Enter to return", b"\r"),
             (b"Session Log", b"\x1b"),
-            (b"SSH Logs", b"\x1b"),
+            (b"Session Logs", b"\x1b"),
         ],
         timeout=15,
     )
     text = output.decode("utf-8", errors="replace")
     check(code == 0, "logs browser exits cleanly after search and explanation")
     check("1 of 2 logs" in text, "logs search filters the list")
-    check("Terminal content:" in text, "filtered log opens in the viewer")
+    check("Terminal content" in text, "filtered log opens in the viewer")
     check("Context to send to the AI provider" in text, "viewer A opens the AI explain context")
     check("Cancelled" in text, "AI explain cancellation is shown")
 
@@ -308,8 +290,9 @@ def test_monitor_history(env, sandbox):
 def main():
     """Run all UI PTY tests in fresh sandboxes."""
     checks = [
+        ("empty Connect", test_empty_connect),
         ("menus", test_menus),
-        ("tools flows", test_tools_flows),
+        ("forms", test_forms),
         ("picker palette", test_picker_palette),
         ("logs search and explain", test_logs_search_and_explain),
         ("monitor history", test_monitor_history),

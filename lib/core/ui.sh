@@ -61,7 +61,7 @@ show_help() {
 
     visual_section_heading "$VISUAL_DOT" "Workspace"
     printf '  %-51s  %s\n' "(no arguments)" "Open the interactive menu"
-    printf '  %s\n' "(Link / Quick / Add / Monitor / Logs / Edit / Tools / Settings)"
+    printf '  %s\n' "(Connect / Add / Monitor / Logs / Settings)"
     printf '  %-51s  %s\n' "settings [show|set <key> <value>|reset]" "Show or update persistent settings"
     printf '  %-51s  %s\n' "ai <create|plan|diagnose|explain|status|key>" "Draft connections, diagnose, explain errors"
     printf '  %-51s  %s\n' "bundle <export|import> <file>" "Encrypted profile bundle export/import"

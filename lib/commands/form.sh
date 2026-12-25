@@ -20,6 +20,8 @@ FORM_FIELD_SECTIONS=()
 FORM_FIELD_VALUES=()
 FORM_FIELD_HINTS=()
 FORM_FIELD_SECRET=()
+FORM_FIELD_REQUIRED=()
+FORM_SAVED_NAME=""
 FORM_ACTION_LABELS=()
 FORM_ACTION_KEYS=()
 FORM_SELECTED=0
@@ -72,13 +74,15 @@ form_build_add() {
     )
     FORM_FIELD_HINTS=(
         "plain English, then Ctrl+A to draft" "myserver" "192.168.1.100" "22" "login user" "optional note"
-        "password | key | agent" "~/.ssh/id_ed25519 (key auth)" "optional, key auth only" "stored in the system keyring"
+        "password | key | agent" "~/.ssh/id_ed25519 (key auth)" "optional, key auth only" "required for password auth · stored in keyring"
         "user@bastion:22 (optional)" "seconds, 1-3600 (optional)" "seconds, 1-86400 (optional)" "on | off" "on | off"
         "local:host:port; ... optional" "remote:host:port; ... optional" "port; ... optional"
         "optional group" "comma-separated tags"
         "Key=Value; Key=Value" "1-99, blank uses global" "1-100, blank uses global"
     )
     FORM_FIELD_SECRET=(0 0 0 0 0 0 0 0 0 1 0 0 0 0 0 0 0 0 0 0 0 0 0)
+    FORM_FIELD_REQUIRED=(0 1 1 1 1 0 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0)
+    FORM_SAVED_NAME=""
     FORM_ACTION_LABELS=(Save "AI Draft" Cancel)
     FORM_ACTION_KEYS=(save draft cancel)
     FORM_SELECTED=0
@@ -189,6 +193,8 @@ form_build_edit() {
         "Key=Value; Key=Value" "1-99, blank uses global" "1-100, blank uses global"
     )
     FORM_FIELD_SECRET=(0 0 0 0 0 0 0 1 0 0 0 0 0 0 0 0 0 0 0 0 0)
+    FORM_FIELD_REQUIRED=(1 1 1 0 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0)
+    FORM_SAVED_NAME=""
     FORM_ACTION_LABELS=(Save "Delete server" Cancel)
     FORM_ACTION_KEYS=(save delete cancel)
     FORM_SELECTED=0
