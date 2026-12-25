@@ -21,10 +21,17 @@ jobs:
       - name: Syntax check
         run: |
           bash -n hop install.sh tests/smoke.sh tests/features_test.sh lib/core/*.sh lib/commands/*.sh
-          python3 -c 'import ast; ast.parse(open("lib/core/ai_request.py").read()); ast.parse(open("lib/core/record_text.py").read()); ast.parse(open("lib/core/ssh_config.py").read()); ast.parse(open("tests/record_pty_test.py").read()); ast.parse(open("tests/profile_pty_test.py").read()); ast.parse(open("tests/ui_pty_test.py").read())'
+          python3 - <<'PY'
+          import ast, glob
+          for path in glob.glob("lib/**/*.py", recursive=True) + glob.glob("tests/*.py"):
+              ast.parse(open(path).read(), filename=path)
+          PY
 
       - name: Smoke tests
         run: bash tests/smoke.sh
+
+      - name: JS syntax check
+        run: node --check lib/web/static/app.js
 
       - name: Completion scripts parse
         run: |

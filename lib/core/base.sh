@@ -15,7 +15,7 @@ readonly HOP_BASE_LOADED=1
 # Constants
 # ============================================================================
 
-readonly HOP_VERSION="1.7.0"
+readonly HOP_VERSION="1.8.0"
 readonly HOP_TAGLINE="Smarter SSH, one hop away."
 
 SCRIPTS_DIR="${HOP_SCRIPTS_DIR:-$HOME/.ssh/scripts}"

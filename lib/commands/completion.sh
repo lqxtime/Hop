@@ -24,7 +24,7 @@ print_bash_completion() {
 _hop_completion() {
     local cur commands scripts file name
     cur="${COMP_WORDS[COMP_CWORD]}"
-    commands="create list ls tmux screen quick sftp scp forward forwards edit vi nano delete rm del comment note status monitor logs doctor settings ai backup bak restore help version completion show test import export run key tunnel batch bundle clone"
+    commands="create list ls tmux screen quick sftp scp forward forwards edit vi nano delete rm del comment note status monitor logs doctor settings ai backup bak restore help version completion show test import export run key trust web tunnel batch bundle clone"
 
     if [ "$COMP_CWORD" -eq 1 ]; then
         COMPREPLY=($(compgen -W "$commands" -- "$cur"))
@@ -59,7 +59,7 @@ _hop_completion() {
             if [ "$COMP_CWORD" -eq 2 ]; then
                 COMPREPLY=($(compgen -W "list show export prune remove" -- "$cur"))
             else
-                COMPREPLY=($(compgen -W "--server --grep --exit --failed --since --until --limit --older-than --max-mb --dry-run --yes --force --output --help" -- "$cur"))
+                COMPREPLY=($(compgen -W "--server --grep --exit --failed --since --until --limit --format --json --redact --older-than --max-mb --dry-run --yes --force --output --help" -- "$cur"))
             fi
             ;;
         tmux | screen)
@@ -75,6 +75,10 @@ _hop_completion() {
             COMPREPLY=($(compgen -W "$scripts" -- "$cur"))
             ;;
         sftp)
+            if [ "$COMP_CWORD" -eq 3 ]; then
+                COMPREPLY=($(compgen -W "ls get put mkdir rmdir rm --help" -- "$cur"))
+                return 0
+            fi
             scripts=""
             for file in "$HOME"/.ssh/scripts/ssh-*; do
                 [ -f "$file" ] || continue
@@ -106,10 +110,27 @@ _hop_completion() {
             ;;
         key)
             if [ "$COMP_CWORD" -eq 2 ]; then
-                COMPREPLY=($(compgen -W "deploy check" -- "$cur"))
+                COMPREPLY=($(compgen -W "list deploy check" -- "$cur"))
             else
-                COMPREPLY=($(compgen -W "--identity --timeout --help" -- "$cur"))
+                COMPREPLY=($(compgen -W "--identity --timeout --json --help" -- "$cur"))
             fi
+            ;;
+        trust)
+            if [ "$COMP_CWORD" -eq 2 ]; then
+                COMPREPLY=($(compgen -W "list show scan trust forget" -- "$cur"))
+            elif [ "$COMP_CWORD" -eq 3 ]; then
+                scripts=""
+                for file in "$HOME"/.ssh/scripts/ssh-*; do
+                    [ -f "$file" ] || continue
+                    scripts="$scripts ${file##*/ssh-}"
+                done
+                COMPREPLY=($(compgen -W "$scripts --json" -- "$cur"))
+            else
+                COMPREPLY=($(compgen -W "--timeout --yes --help" -- "$cur"))
+            fi
+            ;;
+        web)
+            COMPREPLY=($(compgen -W "--port --no-open --help" -- "$cur"))
             ;;
         tunnel)
             if [ "$COMP_CWORD" -eq 2 ]; then
@@ -201,11 +222,13 @@ _hop() {
         'tmux:Attach or create a remote tmux session'
         'screen:Attach or create a remote screen session'
         'quick:Connect once without saving a profile'
-        'sftp:Open an SFTP session over a profile'
+        'sftp:Open SFTP or run a batch file operation'
         'scp:Copy files over a profile'
         'forward:List or manage saved port forwards'
         'run:Run a command on a saved server'
-        'key:Deploy or verify SSH public-key authentication'
+        'key:Manage, deploy, or verify SSH public-key authentication'
+        'trust:Show and manage host keys in known_hosts'
+        'web:Open the local HTML console'
         'tunnel:Manage background port-forward tunnels'
         'batch:Run one command on selected hosts'
         'bundle:Export or import encrypted profile bundles'
@@ -236,7 +259,15 @@ _hop() {
     fi
 
     case "${words[2]}" in
-        edit|vi|nano|delete|rm|del|comment|note|status|monitor|show|test|tmux|screen|sftp|forward|forwards|run|key|clone|doctor)
+        edit|vi|nano|delete|rm|del|comment|note|status|monitor|show|test|tmux|screen|sftp|forward|forwards|run|key|trust|clone|doctor)
+            if [[ "${words[2]}" == "key" || "${words[2]}" == "trust" ]] && (( CURRENT == 3 )); then
+                if [[ "${words[2]}" == "key" ]]; then
+                    _values 'action' list deploy check
+                else
+                    _values 'action' list show scan trust forget
+                fi
+                return
+            fi
             _hop_script_names
             ;;
         import)
@@ -289,7 +320,9 @@ complete -c hop -f -n "__fish_use_subcommand" -a sftp -d 'Open an SFTP session o
 complete -c hop -f -n "__fish_use_subcommand" -a scp -d 'Copy files over a profile'
 complete -c hop -f -n "__fish_use_subcommand" -a forward -d 'List or manage saved port forwards'
 complete -c hop -f -n "__fish_use_subcommand" -a run -d 'Run a command on a saved server'
-complete -c hop -f -n "__fish_use_subcommand" -a key -d 'Deploy or verify SSH public-key authentication'
+complete -c hop -f -n "__fish_use_subcommand" -a key -d 'Manage, deploy, or verify SSH public-key authentication'
+complete -c hop -f -n "__fish_use_subcommand" -a trust -d 'Show and manage host keys in known_hosts'
+complete -c hop -f -n "__fish_use_subcommand" -a web -d 'Open the local HTML console'
 complete -c hop -f -n "__fish_use_subcommand" -a tunnel -d 'Manage background port-forward tunnels'
 complete -c hop -f -n "__fish_use_subcommand" -a batch -d 'Run one command on selected hosts'
 complete -c hop -f -n "__fish_use_subcommand" -a bundle -d 'Export or import encrypted profile bundles'
@@ -332,7 +365,9 @@ complete -c hop -f -n "__fish_seen_subcommand_from settings; and test (count (co
 complete -c hop -f -n "__fish_seen_subcommand_from logs; and test (count (commandline -opc)) -eq 2" -a "list show export prune remove"
 complete -c hop -f -n "__fish_seen_subcommand_from ai; and test (count (commandline -opc)) -eq 2" -a "create plan diagnose explain status key"
 complete -c hop -f -n "__fish_seen_subcommand_from ai; and test (count (commandline -opc)) -eq 3; and test (commandline -opc)[3] = key" -a "set clear status"
-complete -c hop -f -n "__fish_seen_subcommand_from key; and test (count (commandline -opc)) -eq 2" -a "deploy check"
+complete -c hop -f -n "__fish_seen_subcommand_from key; and test (count (commandline -opc)) -eq 2" -a "list deploy check"
+complete -c hop -f -n "__fish_seen_subcommand_from trust; and test (count (commandline -opc)) -eq 2" -a "list show scan trust forget"
+complete -c hop -f -n "__fish_seen_subcommand_from sftp; and test (count (commandline -opc)) -eq 2" -a "ls get put mkdir rmdir rm"
 complete -c hop -f -n "__fish_seen_subcommand_from tunnel; and test (count (commandline -opc)) -eq 2" -a "list start stop restart status logs"
 complete -c hop -f -n "__fish_seen_subcommand_from bundle; and test (count (commandline -opc)) -eq 2" -a "export import"
 complete -c hop -f -n "__fish_seen_subcommand_from restore" -a "(__hop_backup_dirs)"

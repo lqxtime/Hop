@@ -263,6 +263,25 @@ form_profile_from_fields() {
     done < <(profile_split_semicolon "$(form_value dynamic_forward)")
 }
 
+# Move the selection to the field named by the validation error prefix. The
+# message format is part of the internal validation contract ("<field>: ...").
+form_focus_error_field() {
+    local prefix field_key i
+    prefix=${FORM_MESSAGE%%:*}
+    field_key=$(printf '%s' "$prefix" | tr '[:upper:]' '[:lower:]' | tr ' ' '_')
+    case "$field_key" in
+        proxyjump) field_key="proxy_jump" ;;
+    esac
+    for i in "${!FORM_FIELD_KEYS[@]}"; do
+        if [ "${FORM_FIELD_KEYS[$i]}" = "$field_key" ]; then
+            FORM_SELECTED=$i
+            FORM_REVEAL=0
+            return 0
+        fi
+    done
+    return 0
+}
+
 form_validate_save() {
     local name password
     FORM_MESSAGE_KIND="error"

@@ -151,11 +151,16 @@ check_contains "help lists main menu entries" "$out" "(Connect / Add / Monitor /
 check_contains "help lists monitor index" "$out" "monitor [--interval N] [name|index]"
 check_contains "help lists settings show" "$out" "settings [show|set <key> <value>|reset]"
 check_contains "help lists logs command" "$out" "logs [list|show|remove]"
+check_contains "help lists key list" "$out" "key <deploy|check|list>"
+check_contains "help lists trust command" "$out" "trust <list|show|scan|trust|forget>"
+check_contains "help lists web command" "$out" "web [--port N]"
 
 out=$("$HOP" logs --help)
-check_contains "logs help lists commands" "$out" "logs [list [filters] | show <id|index> | remove <id|index>]"
+check_contains "logs help lists commands" "$out" "logs [list [filters] | show <id|index>"
 check_contains "logs help explains storage" "$out" "connection.log"
 check_contains "logs help explains transcript" "$out" "terminal.log"
+check_contains "logs help lists html export" "$out" "--format text|html|json"
+check_contains "logs help lists redaction" "$out" "--redact"
 out=$("$HOP" help logs)
 check_contains "help logs shows logs usage" "$out" "Usage: hop logs"
 
@@ -1496,6 +1501,15 @@ if bash "$REPO_DIR/tests/features_test.sh"; then
 else
     echo "FAIL  feature tests"
     failures=$((failures + 1))
+fi
+
+if command -v python3 > /dev/null 2>&1; then
+    if python3 "$REPO_DIR/tests/advanced_features_test.py"; then
+        echo "  ok  advanced feature tests"
+    else
+        echo "FAIL  advanced feature tests"
+        failures=$((failures + 1))
+    fi
 fi
 
 # ---------------------------------------------------------------------------

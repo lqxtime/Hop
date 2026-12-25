@@ -9,6 +9,7 @@ show_key_help() {
     cat << 'EOF'
 Usage: hop key deploy <index|name> [--identity PATH] [--timeout N]
        hop key check  <index|name> [--identity PATH] [--timeout N]
+       hop key list   [--json]
 
 Deploy installs one local public key into the remote user's
 ~/.ssh/authorized_keys (mode 600, directory 700) and never duplicates an
@@ -19,12 +20,17 @@ Check tests public-key authentication with BatchMode and strict host-key
 checking, so unknown host keys or missing keys fail explicitly and no password
 is ever sent. It exits non-zero on failure.
 
+List shows local public keys in ~/.ssh, their fingerprints, and which saved
+profiles use each key. It never reads private key material or prompts for a
+passphrase.
+
 Options:
       --identity PATH  Public key for deploy; private key for check
       --timeout N      Connection timeout in seconds (default: 10, 1-120)
   -h, --help           Show this help
 
 Examples:
+  hop key list
   hop key deploy web
   hop key deploy web --identity ~/.ssh/id_ed25519.pub
   hop key check web
@@ -210,6 +216,140 @@ key_check_command() {
     log_success "Public key authentication works: ${KEY_NAME} (${PROFILE_USER}@${PROFILE_HOST})"
 }
 
+# Normalize a configured identity path to the matching public key path.
+key_public_path() {
+    local path=$1 expanded=$1
+    case "$expanded" in
+        "~/"*) expanded="${HOME}/${expanded#~/}" ;;
+    esac
+    case "$expanded" in
+        *.pub) printf '%s' "$expanded" ;;
+        *) printf '%s.pub' "$expanded" ;;
+    esac
+}
+
+key_list_add_profile() {
+    local name=$1 identity=$2 pub_path i
+    pub_path=$(key_public_path "$identity")
+    for i in "${!KEY_LIST_PATHS[@]}"; do
+        if [ "${KEY_LIST_PATHS[$i]}" = "$pub_path" ]; then
+            KEY_LIST_USERS[$i]="${KEY_LIST_USERS[$i]:+${KEY_LIST_USERS[$i]}, }${name}"
+            return 0
+        fi
+    done
+    KEY_LIST_PATHS+=("$pub_path")
+    KEY_LIST_USERS+=("$name")
+}
+
+key_list_command() {
+    local json=0 arg name script_file identity item
+    for arg in "$@"; do
+        case "$arg" in
+            --json) json=1 ;;
+            -h | --help) show_key_help; return 0 ;;
+            *) die "Unknown option for key list: ${arg} (run 'hop key --help')" ;;
+        esac
+    done
+    if ! command -v ssh-keygen > /dev/null 2>&1; then
+        die "ssh-keygen not found; cannot inspect SSH keys"
+    fi
+    KEY_LIST_PATHS=()
+    KEY_LIST_USERS=()
+
+    load_script_names
+    for name in ${SCRIPT_NAMES[@]+"${SCRIPT_NAMES[@]}"}; do
+        script_file="${SCRIPTS_DIR}/ssh-${name}"
+        profile_load_from_script "$script_file"
+        if [ "$PROFILE_AUTH" = "key" ] && [ -n "$PROFILE_IDENTITY" ]; then
+            key_list_add_profile "$name" "$PROFILE_IDENTITY"
+        fi
+    done
+
+    local pub
+    for pub in "${HOME}"/.ssh/*.pub; do
+        [ -f "$pub" ] || continue
+        local found=0
+        for i in "${!KEY_LIST_PATHS[@]}"; do
+            if [ "${KEY_LIST_PATHS[$i]}" = "$pub" ]; then
+                found=1
+            fi
+        done
+        if [ "$found" -eq 0 ]; then
+            KEY_LIST_PATHS+=("$pub")
+            KEY_LIST_USERS+=("")
+        fi
+    done
+
+    local first=1 fp_line bits fingerprint key_type status
+    if [ "$json" -eq 0 ]; then
+        visual_section_bar "SSH Keys" "$(visual_term_width)"
+        if [ "${#KEY_LIST_PATHS[@]}" -eq 0 ]; then
+            printf '  %sNo local SSH keys found in ~/.ssh or saved profiles%s
+' "$GRAY" "$NC"
+            return 0
+        fi
+    else
+        printf '['
+    fi
+    for i in "${!KEY_LIST_PATHS[@]}"; do
+        pub=${KEY_LIST_PATHS[$i]}
+        status="ok"
+        bits=""
+        fingerprint=""
+        key_type=""
+        if [ ! -r "$pub" ]; then
+            status="missing"
+        else
+            fp_line=$(ssh-keygen -lf "$pub" 2> /dev/null) || fp_line=""
+            if [ -n "$fp_line" ]; then
+                bits=$(printf '%s
+' "$fp_line" | awk 'NR == 1 { print $1 }')
+                fingerprint=$(printf '%s
+' "$fp_line" | awk 'NR == 1 { print $2 }')
+                key_type=$(printf '%s
+' "$fp_line" | awk 'NR == 1 { print $NF }' | tr -d '()')
+            else
+                status="unreadable"
+            fi
+        fi
+        if [ "$json" -eq 1 ]; then
+            [ "$first" -eq 0 ] && printf ','
+            first=0
+            printf '{"path":"%s","status":"%s","bits":"%s","fingerprint":"%s","type":"%s","profiles":['                 "$(status_json_escape "$pub")" "$status" "$(status_json_escape "$bits")"                 "$(status_json_escape "$fingerprint")" "$(status_json_escape "$key_type")"
+            local pfirst=1 user
+            if [ -n "${KEY_LIST_USERS[$i]}" ]; then
+                local -a users=()
+                IFS=',' read -r -a users <<< "${KEY_LIST_USERS[$i]}"
+                for user in "${users[@]}"; do
+                    user="${user#"${user%%[![:space:]]*}"}"
+                    user="${user%"${user##*[![:space:]]}"}"
+                    [ -n "$user" ] || continue
+                    [ "$pfirst" -eq 0 ] && printf ','
+                    pfirst=0
+                    printf '"%s"' "$(status_json_escape "$user")"
+                done
+            fi
+            printf ']}'
+        else
+            printf '  %s%s%s\n' "$BOLD" "$pub" "$NC"
+            if [ "$status" = "missing" ]; then
+                printf '    %s%s · no public key file%s\n' "$YELLOW" "missing" "$NC"
+            elif [ "$status" = "unreadable" ]; then
+                printf '    %s%s · cannot read fingerprint%s\n' "$RED" "unreadable" "$NC"
+            else
+                printf '    %s%s-bit %s · %s%s' "$GRAY" "$bits" "$key_type" "$fingerprint" "$NC"
+                if [ -n "${KEY_LIST_USERS[$i]}" ]; then
+                    printf ' · %sused by %s%s' "$GRAY" "${KEY_LIST_USERS[$i]}" "$NC"
+                fi
+                printf '\n'
+            fi
+        fi
+    done
+    if [ "$json" -eq 1 ]; then
+        printf ']\n'
+    fi
+}
+
 key_command() {
     local action=${1:-}
     if [ "$action" = "-h" ] || [ "$action" = "--help" ]; then
@@ -217,6 +357,10 @@ key_command() {
         return 0
     fi
     case "$action" in
+        list)
+            shift
+            key_list_command "$@"
+            ;;
         deploy)
             shift
             key_parse_options deploy "$@"
@@ -232,7 +376,7 @@ key_command() {
             return 1
             ;;
         *)
-            die "Unknown key action: ${action} (use deploy or check; run 'hop key --help')"
+            die "Unknown key action: ${action} (use deploy, check, or list; run 'hop key --help')"
             ;;
     esac
 }

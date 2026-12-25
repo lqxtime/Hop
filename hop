@@ -45,11 +45,13 @@ main() {
         quick) quick_connect "$@" ;;
         run) run_command "$@" ;;
         key) key_command "$@" ;;
+        trust) trust_command "$@" ;;
         tunnel) tunnel_command "$@" ;;
         batch) batch_command "$@" ;;
         bundle) bundle_command "$@" ;;
         clone) clone_command "$@" ;;
         sftp) sftp_command "$@" ;;
+        web) web_command "$@" ;;
         scp) scp_command "$@" ;;
         forward | forwards) forward_command "$@" ;;
         edit | vi | nano) edit_script "$@" ;;

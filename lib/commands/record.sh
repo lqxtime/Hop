@@ -7,8 +7,9 @@ set -euo pipefail
 
 show_logs_help() {
     cat << 'EOF'
-Usage: hop logs [list [filters] | show <id|index> | remove <id|index>]
-       hop logs export [filters] [--output FILE] [--force]
+Usage: hop logs [list [filters] | show <id|index> [--redact] | remove <id|index>]
+       hop logs export [filters] [--format text|html|json] [--redact]
+                       [--output FILE] [--force]
        hop logs prune [--older-than DAYS] [--dry-run] [--yes]
 
 Browse session logs. Interactive connections opened from hop are recorded when
@@ -30,6 +31,12 @@ Commands:
   export              Export matching logs as readable text
   remove <id|index>   Delete one log after confirmation
   prune               Delete logs older than a retention age
+
+Output options:
+      --format FMT    list: text or json; export: text, html, or json
+      --json          Shorthand for --format json on list and export
+      --redact        Mask common secret patterns in shown/exported content
+                      (best effort; review before sharing)
 
 Filters (list and export):
       --server NAME   Only logs for this saved connection name
@@ -60,8 +67,11 @@ Examples:
   hop logs web --failed
   hop logs list --grep "Connection refused"
   hop logs list --since "2026-01-01 00:00:00" --limit 10
+  hop logs list --json --limit 10
   hop logs show 1
+  hop logs show 1 --redact
   hop logs export --since 2026-01-01 --output logs.txt
+  hop logs export --format html --output logs.html
   hop logs prune --older-than 30 --dry-run
   hop logs prune --older-than 30 --yes
 
@@ -148,6 +158,9 @@ record_filters_reset() {
     RECORD_EXPORT_FORCE=0
     RECORD_LIST_SUBTITLE=""
     RECORD_LIST_EMPTY_MESSAGE=""
+    RECORD_FORMAT="text"
+    RECORD_JSON=0
+    RECORD_REDACT=0
     RECORD_ERROR=""
 }
 
@@ -269,6 +282,20 @@ record_parse_options() {
             --limit=*)
                 RECORD_FILTER_LIMIT=${arg#--limit=}
                 ;;
+            --format)
+                [ $# -ge 2 ] || { RECORD_ERROR="--format requires a value"; return 1; }
+                RECORD_FORMAT=$2
+                shift
+                ;;
+            --format=*)
+                RECORD_FORMAT=${arg#--format=}
+                ;;
+            --json)
+                RECORD_JSON=1
+                ;;
+            --redact)
+                RECORD_REDACT=1
+                ;;
             -o | --output)
                 if [ "$mode" != "export" ]; then
                     RECORD_ERROR="--output is only supported by hop logs export"
@@ -310,6 +337,27 @@ record_parse_options() {
         RECORD_ERROR="Unexpected argument for logs ${mode}: ${RECORD_FILTER_POSITIONAL[0]} (run 'hop logs --help')"
         return 1
     fi
+    if [ "$RECORD_JSON" -eq 1 ]; then
+        if [ "$RECORD_FORMAT" != "text" ] && [ "$RECORD_FORMAT" != "json" ]; then
+            RECORD_ERROR="--json cannot be combined with --format ${RECORD_FORMAT}"
+            return 1
+        fi
+        RECORD_FORMAT="json"
+    fi
+    case "$mode" in
+        list)
+            case "$RECORD_FORMAT" in
+                text | json) ;;
+                *) RECORD_ERROR="Unsupported format for logs list: ${RECORD_FORMAT} (use text or json)"; return 1 ;;
+            esac
+            ;;
+        export)
+            case "$RECORD_FORMAT" in
+                text | html | json) ;;
+                *) RECORD_ERROR="Unsupported format for logs export: ${RECORD_FORMAT} (use text, html, or json)"; return 1 ;;
+            esac
+            ;;
+    esac
     if [ -n "$RECORD_FILTER_NAME" ] && [[ "$RECORD_FILTER_NAME" == *$'\n'* || "$RECORD_FILTER_NAME" == *$'\r'* ]]; then
         RECORD_ERROR="--server must be a single line"
         return 1
@@ -423,11 +471,25 @@ record_list_command() {
             RECORD_LIST_EMPTY_MESSAGE="No logs match the filter"
         fi
     fi
+    if [ "$RECORD_FORMAT" = "json" ]; then
+        if ! command -v python3 > /dev/null 2>&1; then
+            die "python3 is required for JSON log output"
+        fi
+        local -a json_ids=()
+        local idx
+        for idx in ${RECORD_LIST_INDEXES[@]+"${RECORD_LIST_INDEXES[@]}"}; do
+            json_ids+=("${RECORD_IDS[$idx]}")
+        done
+        if ! python3 "$HOP_LIB_DIR/core/log_export.py" json "$HOP_RECORDS_DIR" -- ${json_ids[@]+"${json_ids[@]}"}; then
+            die "Failed to serialize session logs as JSON"
+        fi
+        return 0
+    fi
     _record_render_list 0
 }
 
 record_show_command() {
-    local input="" grep_text="" grep_active=0 arg i
+    local input="" grep_text="" grep_active=0 format="text" json=0 redact=0 arg i
     while [ $# -gt 0 ]; do
         arg=$1
         case "$arg" in
@@ -445,12 +507,26 @@ record_show_command() {
                 grep_text=${arg#--grep=}
                 grep_active=1
                 ;;
+            --redact)
+                redact=1
+                ;;
+            --json)
+                json=1
+                ;;
+            --format)
+                [ $# -ge 2 ] || die "--format requires a value"
+                format=$2
+                shift
+                ;;
+            --format=*)
+                format=${arg#--format=}
+                ;;
             -*)
                 die "Unknown option for logs show: ${arg} (run 'hop logs --help')"
                 ;;
             *)
                 if [ -n "$input" ]; then
-                    die "Usage: hop logs show <id|index> [--grep TEXT]"
+                    die "Usage: hop logs show <id|index> [--grep TEXT] [--redact] [--json]"
                 fi
                 input=$arg
                 ;;
@@ -458,11 +534,21 @@ record_show_command() {
         shift
     done
     if [ -z "$input" ]; then
-        die "Usage: hop logs show <id|index> [--grep TEXT]"
+        die "Usage: hop logs show <id|index> [--grep TEXT] [--redact] [--json]"
     fi
     if [ "$grep_active" -eq 1 ] && [ -z "$grep_text" ]; then
         die "--grep requires a non-empty search string"
     fi
+    if [ "$json" -eq 1 ]; then
+        if [ "$format" != "text" ] && [ "$format" != "json" ]; then
+            die "--json cannot be combined with --format ${format}"
+        fi
+        format="json"
+    fi
+    case "$format" in
+        text | json) ;;
+        *) die "Unsupported format for logs show: ${format} (use text or json)" ;;
+    esac
     RECORD_RESOLVED_ID=""
     RECORD_RESOLVED_INDEX=-1
     if ! load_record_entries; then
@@ -471,17 +557,43 @@ record_show_command() {
     if ! record_resolve_input "$input"; then
         die "$RECORD_ERROR"
     fi
+    if [ "$format" = "json" ]; then
+        if [ "$grep_active" -eq 1 ]; then
+            die "--grep is not supported with --json"
+        fi
+        if ! command -v python3 > /dev/null 2>&1; then
+            die "python3 is required for JSON log output"
+        fi
+        local -a show_args=(json "$HOP_RECORDS_DIR" --terminal)
+        if [ "$redact" -eq 1 ]; then
+            show_args+=(--redact)
+        fi
+        show_args+=(-- "$RECORD_RESOLVED_ID")
+        if ! python3 "$HOP_LIB_DIR/core/log_export.py" "${show_args[@]}"; then
+            die "Failed to serialize log ${RECORD_RESOLVED_ID} as JSON"
+        fi
+        return 0
+    fi
+    if [ "$redact" -eq 1 ] && ! command -v python3 > /dev/null 2>&1; then
+        die "python3 is required for --redact"
+    fi
     if ! record_prepare_viewer "$RECORD_RESOLVED_ID" 0; then
         die "$RECORD_VIEW_ERROR"
     fi
-    for i in "${!RECORD_VIEW_LINES[@]}"; do
-        if [ "$grep_active" -eq 1 ]; then
-            if ! printf '%s\n' "${RECORD_VIEW_LINES[$i]}" | grep -F -i -q -e "$grep_text" --; then
-                continue
+    {
+        for i in "${!RECORD_VIEW_LINES[@]}"; do
+            if [ "$grep_active" -eq 1 ]; then
+                if ! printf '%s\n' "${RECORD_VIEW_LINES[$i]}" | grep -F -i -q -e "$grep_text" --; then
+                    continue
+                fi
             fi
-        fi
-        printf '%s\n' "${RECORD_VIEW_LINES[$i]}"
-    done
+            printf '%s\n' "${RECORD_VIEW_LINES[$i]}"
+        done
+    } | if [ "$redact" -eq 1 ]; then
+        python3 "$HOP_LIB_DIR/core/log_export.py" redact
+    else
+        cat
+    fi
 }
 
 record_remove_command() {
@@ -565,20 +677,52 @@ record_export_command() {
     : > "$tmp" || die "Failed to initialize export temp file: ${tmp}"
 
     local idx id count=0 first=1 line
+    local -a export_ids=()
     for idx in "${RECORD_LIST_INDEXES[@]}"; do
-        id=${RECORD_IDS[$idx]}
-        if ! record_prepare_viewer "$id" 0; then
-            die "Cannot export log ${id}: ${RECORD_VIEW_ERROR}"
-        fi
-        if [ "$first" -eq 0 ]; then
-            printf '\n================================================================================\n\n' >> "$tmp"
-        fi
-        first=0
-        for line in "${RECORD_VIEW_LINES[@]}"; do
-            printf '%s\n' "$line" >> "$tmp"
-        done
-        count=$((count + 1))
+        export_ids+=("${RECORD_IDS[$idx]}")
     done
+    if [ "$RECORD_FORMAT" != "text" ]; then
+        if ! command -v python3 > /dev/null 2>&1; then
+            die "python3 is required for ${RECORD_FORMAT} log export"
+        fi
+        local -a export_args=("$RECORD_FORMAT" "$HOP_RECORDS_DIR")
+        if [ "$RECORD_REDACT" -eq 1 ]; then
+            export_args+=(--redact)
+        fi
+        if [ "$RECORD_FORMAT" = "json" ]; then
+            export_args+=(--terminal)
+        fi
+        export_args+=(-- ${export_ids[@]+"${export_ids[@]}"})
+        if ! python3 "$HOP_LIB_DIR/core/log_export.py" "${export_args[@]}" > "$tmp"; then
+            die "Failed to export logs as ${RECORD_FORMAT}"
+        fi
+        count=${#export_ids[@]}
+    else
+        for id in ${export_ids[@]+"${export_ids[@]}"}; do
+            if ! record_prepare_viewer "$id" 0; then
+                die "Cannot export log ${id}: ${RECORD_VIEW_ERROR}"
+            fi
+            if [ "$first" -eq 0 ]; then
+                printf '\n================================================================================\n\n' >> "$tmp"
+            fi
+            first=0
+            for line in "${RECORD_VIEW_LINES[@]}"; do
+                printf '%s\n' "$line" >> "$tmp"
+            done
+            count=$((count + 1))
+        done
+        if [ "$RECORD_REDACT" -eq 1 ]; then
+            if ! command -v python3 > /dev/null 2>&1; then
+                die "python3 is required for --redact"
+            fi
+            local redacted="${tmp}.redacted"
+            if ! python3 "$HOP_LIB_DIR/core/log_export.py" redact < "$tmp" > "$redacted"; then
+                rm -f -- "$redacted"
+                die "Failed to redact exported logs"
+            fi
+            mv -f -- "$redacted" "$tmp" || die "Failed to finalize redacted export"
+        fi
+    fi
 
     if ! chmod 600 "$tmp"; then
         die "Failed to set permissions on export temp file: ${tmp}"

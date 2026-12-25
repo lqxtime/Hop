@@ -31,6 +31,7 @@ Keys:
   C                Connect to the selected server
   A                Diagnose the selected server with AI (detail view; probe snapshot only)
   H                View probe history for the selected server (overview/detail)
+  P                Pause or resume automatic refresh
   R                Refresh immediately (re-run inspection or reload history)
   Esc              Go back; quits from the overview
 EOF
@@ -266,7 +267,7 @@ monitor_render_history() {
 }
 
 monitor_render_screen() {
-    local view=$1 selected=$2 interval=$3 total=$4 notice=${5:-} notice_color=${6:-}
+    local view=$1 selected=$2 interval=$3 total=$4 notice=${5:-} notice_color=${6:-} paused=${7:-0}
     local idx=$((selected - 1))
     local mark_count=${#MONITOR_MARKED[@]}
     local term_width notice_max footer
@@ -291,9 +292,13 @@ monitor_render_screen() {
             printf '%s%s%s%s\n' "$HOP_CLEAR" "$notice_color" "$notice" "$NC"
         fi
         printf '%s%s\n' "$HOP_CLEAR" "$(visual_rule)"
-        local footer_full="↑↓ Move · Space Mark · I Inspect(${mark_count}) · Enter Details · H History · C Connect · R Refresh · Esc Quit"
-        local footer_mid="↑↓ · Space Mark · I Inspect(${mark_count}) · Enter Details · H History · C Connect · R · Esc Quit"
-        local footer_small="Space · I Inspect(${mark_count}) · Enter Details · H History · C · R · Esc Quit"
+        local pause_label="P Pause"
+        if [ "$paused" -eq 1 ]; then
+            pause_label="P Resume"
+        fi
+        local footer_full="↑↓ Move · Space Mark · I Inspect(${mark_count}) · Enter Details · H History · ${pause_label} · C Connect · R Refresh · Esc Quit"
+        local footer_mid="↑↓ · Space · I Inspect(${mark_count}) · Enter Details · H History · ${pause_label} · C · R · Esc Quit"
+        local footer_small="Space · I Inspect(${mark_count}) · Enter Details · H · ${pause_label} · C · R · Esc Quit"
         if [ "${#footer_full}" -le "$notice_max" ]; then
             footer=$footer_full
         elif [ "${#footer_mid}" -le "$notice_max" ]; then
@@ -310,9 +315,13 @@ monitor_render_screen() {
             printf '%s%s%s%s\n' "$HOP_CLEAR" "$notice_color" "$notice" "$NC"
         fi
         printf '%s%s\n' "$HOP_CLEAR" "$(visual_rule)"
-        local footer_full="←→ Switch · H History · C Connect · R Refresh · A Diagnose · Esc Overview"
-        local footer_mid="←→ Switch · H History · C · R · A Diagnose · Esc Overview"
-        local footer_small="H History · C · R · A Diagnose · Esc Overview"
+        local pause_label="P Pause"
+        if [ "$paused" -eq 1 ]; then
+            pause_label="P Resume"
+        fi
+        local footer_full="←→ Switch · H History · ${pause_label} · C Connect · R Refresh · A Diagnose · Esc Overview"
+        local footer_mid="←→ Switch · H History · ${pause_label} · C · R · A Diagnose · Esc Overview"
+        local footer_small="H History · ${pause_label} · C · R · A Diagnose · Esc Overview"
         if [ "${#footer_full}" -le "$notice_max" ]; then
             footer=$footer_full
         elif [ "${#footer_mid}" -le "$notice_max" ]; then
@@ -465,7 +474,7 @@ monitor_scripts() {
 
     MONITOR_MARKED=()
     local need_redraw=1 key choice inspect_scroll=0 ai_scroll=0 history_scroll=0 history_return_view="overview"
-    local notice="" notice_color="" ai_idx=0
+    local notice="" notice_color="" ai_idx=0 paused=0
     local refresh_ticks=0 last_term_width
     last_term_width=$(visual_term_width)
     while true; do
@@ -499,7 +508,7 @@ monitor_scripts() {
             elif [ "$view" = "ai" ]; then
                 ai_diagnose_render "$ai_scroll"
             else
-                monitor_render_screen "$view" "$selected" "$interval" "$total" "$notice" "$notice_color"
+                monitor_render_screen "$view" "$selected" "$interval" "$total" "$notice" "$notice_color" "$paused"
             fi
             need_redraw=0
             notice=""
@@ -656,13 +665,26 @@ monitor_scripts() {
 
         case "$key" in
             TIMEOUT)
-                if ! status_async_is_running; then
+                if [ "$paused" -eq 0 ] && ! status_async_is_running; then
                     refresh_ticks=$((refresh_ticks + 1))
                     if [ "$refresh_ticks" -ge "$interval" ]; then
                         refresh_ticks=0
                         status_async_start "$STATUS_WORK" "" 0
                     fi
                 fi
+                ;;
+            CHAR:p | CHAR:P)
+                if [ "$paused" -eq 1 ]; then
+                    paused=0
+                    refresh_ticks=0
+                    notice="Automatic refresh resumed"
+                    notice_color="$CYAN"
+                else
+                    paused=1
+                    notice="Automatic refresh paused · press R to refresh now"
+                    notice_color="$YELLOW"
+                fi
+                need_redraw=1
                 ;;
             CHAR:h | CHAR:H)
                 history_return_view=$view

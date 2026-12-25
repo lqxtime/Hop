@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>hop · local console</title>
+<link rel="stylesheet" href="/static/style.css">
+<script src="/static/app.js" defer></script>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <span class="logo">hop</span>
+    <span class="tagline">Local console</span>
+  </div>
+  <nav class="nav" aria-label="Sections">
+    <button type="button" class="nav-btn active" data-view="servers">Servers</button>
+    <button type="button" class="nav-btn" data-view="logs">Logs</button>
+    <button type="button" class="nav-btn" data-view="files">Files</button>
+    <button type="button" class="nav-btn" data-view="trust">Host keys</button>
+  </nav>
+  <span class="local-pill" title="Bound to 127.0.0.1 with a session token">127.0.0.1 only</span>
+</header>
+
+<main class="page">
+  <section id="view-servers" class="view">
+    <div class="view-head">
+      <div>
+        <h1>Servers</h1>
+        <p class="sub">Saved hop profiles and cached health. No passwords or private keys are shown.</p>
+      </div>
+      <button type="button" class="btn" id="refresh-servers">Refresh</button>
+    </div>
+    <div id="servers-error" class="alert" hidden></div>
+    <div id="servers-empty" class="empty" hidden>No saved servers yet. Add one with <code>hop create</code> or the hop menu.</div>
+    <div class="table-wrap" id="servers-table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr><th>Name</th><th>Target</th><th>Auth</th><th>Host key</th><th>Health</th><th>Group / tags</th></tr>
+        </thead>
+        <tbody id="servers-body"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="view-logs" class="view" hidden>
+    <div class="view-head">
+      <div>
+        <h1>Session logs</h1>
+        <p class="sub">Recent recordings from <code>hop logs</code>. Open a row to view its transcript.</p>
+      </div>
+      <div class="inline-controls">
+        <label class="check"><input type="checkbox" id="log-redact" checked> Redact secrets</label>
+        <button type="button" class="btn" id="refresh-logs">Refresh</button>
+      </div>
+    </div>
+    <div id="logs-error" class="alert" hidden></div>
+    <input id="log-filter" class="search-input" type="search" placeholder="Filter by server, target, or log id…" aria-label="Filter logs">
+    <div class="split">
+      <div class="list-panel" id="logs-list"></div>
+      <article class="card log-viewer" id="log-viewer">
+        <p class="empty" id="log-viewer-empty">Select a log to view its metadata and terminal transcript.</p>
+        <div id="log-viewer-content" hidden>
+          <header class="log-head">
+            <div>
+              <h2 id="log-title"></h2>
+              <p class="mono muted" id="log-target"></p>
+            </div>
+            <span class="badge" id="log-badge"></span>
+          </header>
+          <dl class="meta-grid">
+            <div><dt>Started</dt><dd id="log-started"></dd></div>
+            <div><dt>Duration</dt><dd id="log-duration"></dd></div>
+            <div><dt>Log ID</dt><dd class="mono" id="log-id"></dd></div>
+          </dl>
+          <p class="redact-note" id="log-redact-note" hidden>Common secret patterns were redacted. Review before sharing.</p>
+          <pre class="terminal" id="log-terminal"></pre>
+        </div>
+      </article>
+    </div>
+  </section>
+
+  <section id="view-files" class="view" hidden>
+    <div class="view-head">
+      <div>
+        <h1>SFTP files</h1>
+        <p class="sub">Browse, download, and upload files through <code>hop sftp</code>. Unknown host keys fail instead of prompting.</p>
+      </div>
+      <button type="button" class="btn" id="files-refresh">Refresh</button>
+    </div>
+    <div class="file-toolbar card">
+      <label class="field">Server
+        <select id="files-server"></select>
+      </label>
+      <label class="field grow">Remote path
+        <input id="files-path" type="text" placeholder="/home/user" autocomplete="off" spellcheck="false">
+      </label>
+      <button type="button" class="btn primary" id="files-go">Open</button>
+      <button type="button" class="btn" id="files-up">Up</button>
+      <label class="btn upload-btn">Upload
+        <input type="file" id="files-upload" hidden>
+      </label>
+    </div>
+    <div id="files-error" class="alert" hidden></div>
+    <div id="files-notice" class="notice" hidden></div>
+    <div class="card">
+      <table class="data-table files-table">
+        <thead><tr><th>Name</th><th>Type</th><th>Size</th><th>Modified</th><th></th></tr></thead>
+        <tbody id="files-body"></tbody>
+      </table>
+      <p class="empty" id="files-empty" hidden>This directory is empty.</p>
+      <p class="empty" id="files-idle">Choose a server and open a path to browse remote files.</p>
+    </div>
+  </section>
+
+  <section id="view-trust" class="view" hidden>
+    <div class="view-head">
+      <div>
+        <h1>Host keys</h1>
+        <p class="sub">Known-host status for each profile. Trust or forget keys explicitly with <code>hop trust</code>.</p>
+      </div>
+      <button type="button" class="btn" id="refresh-trust">Refresh</button>
+    </div>
+    <div id="trust-error" class="alert" hidden></div>
+    <div id="trust-empty" class="empty" hidden>No saved profiles to check.</div>
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead><tr><th>Name</th><th>Host key</th><th>Status</th><th>Fingerprints</th></tr></thead>
+        <tbody id="trust-body"></tbody>
+      </table>
+    </div>
+  </section>
+</main>
+<div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+</body>
+</html>

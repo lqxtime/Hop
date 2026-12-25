@@ -7,6 +7,10 @@
 set timeout [expr {int($env(HOP_TRANSFER_TIMEOUT))}]
 set bin $env(HOP_TRANSFER_BIN)
 set label $env(HOP_TRANSFER_LABEL)
+set batch_mode 0
+if {[info exists env(HOP_TRANSFER_BATCH)] && $env(HOP_TRANSFER_BATCH) eq "1"} {
+    set batch_mode 1
+}
 set args {}
 if {[info exists env(HOP_TRANSFER_ARGS)] && $env(HOP_TRANSFER_ARGS) ne ""} {
     set args [split $env(HOP_TRANSFER_ARGS) "\n"]
@@ -17,6 +21,7 @@ if {[info exists env(HOP_TRANSFER_PASSWORD)]} {
     unset env(HOP_TRANSFER_PASSWORD)
 }
 unset env(HOP_TRANSFER_ARGS)
+unset env(HOP_TRANSFER_BATCH)
 unset env(HOP_TRANSFER_TIMEOUT)
 unset env(HOP_TRANSFER_BIN)
 unset env(HOP_TRANSFER_LABEL)
@@ -53,8 +58,12 @@ while {1} {
             exit 1
         }
         -nocase -re {yes/no} {
-            if {$host_confirmed} {
-                puts stderr "$label: unexpected host key prompt"
+            if {$host_confirmed || $batch_mode} {
+                if {$batch_mode} {
+                    puts stderr "$label: host key is not in known_hosts; trust it first with hop trust trust"
+                } else {
+                    puts stderr "$label: unexpected host key prompt"
+                }
                 exit 1
             }
             puts stderr "$label: host key is not in known_hosts."
@@ -96,6 +105,21 @@ while {1} {
             }
             send -- "$password\r"
             set password_sent 1
+            if {$batch_mode} {
+                set timeout -1
+                expect {
+                    -nocase -re {permission denied|authentication failed|too many authentication failures} {
+                        puts stderr "$label: authentication failed"
+                        exit 1
+                    }
+                    -nocase -re {(password|passcode).*:\s*$} {
+                        puts stderr "$label: authentication failed"
+                        exit 1
+                    }
+                    eof { finish }
+                }
+                finish
+            }
             set timeout 5
             expect {
                 -nocase -re {permission denied|authentication failed|too many authentication failures} {

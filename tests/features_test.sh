@@ -540,7 +540,7 @@ check_contains "list JSON cached status value" "$out" '"status":"warning"'
 
 echo "  -- help and completions --"
 out=$("$HOP" --help)
-for word in "run <index|name>" "key <deploy|check>" "tunnel <list|start|stop|status|logs>" "batch <selector>" "bundle <export|import>" "clone <index|name>"; do
+for word in "run <index|name>" "key <deploy|check|list>" "tunnel <list|start|stop|status|logs>" "batch <selector>" "bundle <export|import>" "clone <index|name>"; do
     check_contains "help lists ${word%% *} command" "$out" "$word"
 done
 for cmd in run key tunnel batch bundle clone; do
@@ -548,7 +548,7 @@ for cmd in run key tunnel batch bundle clone; do
     check_contains "help ${cmd} exit 0 usage" "$out" "Usage: hop ${cmd}"
 done
 out=$("$HOP" completion bash)
-check_contains "bash completion includes run" "$out" "run key tunnel batch bundle clone"
+check_contains "bash completion includes run" "$out" "run key trust web tunnel batch bundle clone"
 check_contains "bash completion includes explain" "$out" "create plan diagnose explain status key"
 check_contains "bash completion includes log max setting" "$out" "log_retention_days log_max_mb alert_command"
 out=$("$HOP" completion zsh)

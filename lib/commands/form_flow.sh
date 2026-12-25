@@ -115,6 +115,9 @@ form_run() {
                             result=0
                             break
                         fi
+                        if [ "$FORM_VALIDATE_FN" = "form_validate_save" ]; then
+                            form_focus_error_field
+                        fi
                         ;;
                     delete)
                         FORM_CONFIRM="delete"

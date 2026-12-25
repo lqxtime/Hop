@@ -43,11 +43,13 @@ show_help() {
     printf '  %-51s  %s\n' "tmux <index|name> [--session NAME]" "Attach or create a remote tmux session"
     printf '  %-51s  %s\n' "screen <index|name> [--session NAME]" "Attach or create a remote screen session"
     printf '  %-51s  %s\n' "quick <user@host[:port]> [options]" "Connect once without saving a profile"
-    printf '  %-51s  %s\n' "sftp <index|name> [remote-path]" "Open an SFTP session over a profile"
+    printf '  %-51s  %s\n' "sftp <index|name> [ls|get|put|...]" "Open SFTP or run a batch file operation"
+    printf '  %-51s  %s\n' "web [--port N] [--no-open]" "Open the local HTML console (servers, logs, files, keys)"
     printf '  %-51s  %s\n' "scp <index|name> [-r] <src> <dst>" "Copy files; prefix remote paths with :"
     printf '  %-51s  %s\n' "forward <index|name> [options]" "List or manage saved port forwards"
     printf '  %-51s  %s\n' "run <index|name> [--timeout N] -- <cmd>" "Run a command on a saved server"
-    printf '  %-51s  %s\n' "key <deploy|check> <index|name>" "Deploy or verify SSH public-key auth"
+    printf '  %-51s  %s\n' "key <deploy|check|list> <index|name>" "Manage SSH keys, deploy, or verify public-key auth"
+    printf '  %-51s  %s\n' "trust <list|show|scan|trust|forget>" "Show and manage host keys in known_hosts"
     printf '  %-51s  %s\n' "tunnel <list|start|stop|status|logs>" "Manage background port-forward tunnels"
     printf '  %-51s  %s\n' "clone <index|name> <new-name>" "Duplicate a profile and credential"
     printf '  %-51s  %s\n' "batch <selector> -- <command>" "Run one command on selected hosts"
@@ -107,10 +109,12 @@ show_command_help() {
         screen) show_screen_help ;;
         quick) show_quick_help ;;
         sftp) show_sftp_help ;;
+        web) show_web_help ;;
         scp) show_scp_help ;;
         forward | forwards) show_forward_help ;;
         run) show_run_help ;;
         key) show_key_help ;;
+        trust) show_trust_help ;;
         tunnel) show_tunnel_help ;;
         clone) show_clone_help ;;
         batch) show_batch_help ;;
